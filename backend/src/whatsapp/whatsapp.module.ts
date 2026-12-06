@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { IntegracionModule } from '../integracion/integracion.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { WhatsappConfiguracionController } from './configuracion/whatsapp-configuracion.controller';
 import { WhatsappConfiguracionService } from './configuracion/whatsapp-configuracion.service';
 import { ContactosController } from './contactos/contactos.controller';
@@ -23,6 +24,16 @@ import { EvolutionProveedor } from './proveedores/evolution/evolution-proveedor'
 import { WhatsappGateway } from './realtime/whatsapp.gateway';
 import { EvolutionWebhookController } from './webhook/evolution-webhook.controller';
 import { WebhookService } from './webhook/webhook.service';
+import { WhatsappAutomationService } from './automation/whatsapp-automation.service';
+import { DropiModule } from '../dropi/dropi.module';
+import { ShippingModule } from '../shipping/shipping.module';
+import { OrdersModule } from '../orders/orders.module';
+import { AutomationApiController } from './automation/automation-api.controller';
+import { AutomationAuthGuard } from './automation/automation-auth.guard';
+import { AutomationCheckoutService } from './automation/automation-checkout.service';
+import { CommercialAgentService } from './automation/commercial-agent.service';
+import { CommercialAgentController } from './automation/commercial-agent.controller';
+import { CommercialDestinationService } from './automation/commercial-destination.service';
 
 @Module({
   imports: [
@@ -35,8 +46,14 @@ import { WebhookService } from './webhook/webhook.service';
     ]),
     IntegracionModule,
     AuthModule,
+    CatalogModule,
+    DropiModule,
+    ShippingModule,
+    OrdersModule,
   ],
   controllers: [
+    CommercialAgentController,
+    AutomationApiController,
     EvolutionWebhookController,
     WhatsappConfiguracionController,
     InstanciasController,
@@ -44,6 +61,10 @@ import { WebhookService } from './webhook/webhook.service';
     ConversacionesController,
   ],
   providers: [
+    CommercialDestinationService,
+    CommercialAgentService,
+    AutomationAuthGuard,
+    AutomationCheckoutService,
     EvolutionClient,
     EvolutionMapper,
     EvolutionProveedor,
@@ -58,6 +79,7 @@ import { WebhookService } from './webhook/webhook.service';
     ConversacionesService,
     WebhookService,
     WhatsappGateway,
+    WhatsappAutomationService,
   ],
   exports: [InstanciasService, ConversacionesService, MensajesService],
 })

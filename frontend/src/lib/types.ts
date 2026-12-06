@@ -21,14 +21,11 @@ export interface LoginResponse {
   usuario: Usuario;
 }
 
-// Integraciones conectadas al backend; el catálogo de productos sigue en
-// maquetación hasta implementar el backend correspondiente.
 
 export type PlataformaIntegracion =
   | "META_ADS"
   | "TIKTOK"
   | "WHATSAPP"
-  | "SHOPIFY"
   | "SERVIENTREGA"
   | "INTER_RAPIDISIMO"
   | "COORDINADORA"
@@ -47,10 +44,7 @@ export interface Integracion {
   fecha_ultima_prueba?: string | null;
 }
 
-// ------------------------------------------------------------- Shopify
-// El catálogo real viene de Shopify vía el backend. `id_producto` es el GID
-// de Shopify (gid://shopify/Product/...) y `id_variante` el de la variante.
-export type EstadoProductoShopify =
+export type ProductStatus =
   | "ACTIVE"
   | "ARCHIVED"
   | "DRAFT"
@@ -80,10 +74,7 @@ export interface OpcionProducto {
   valores: string[];
 }
 
-/**
- * Estado del medio en Shopify. Una imagen recién subida pasa por `PROCESSING`:
- * el panel lo dice en vez de hacerse el que ya está lista.
- */
+/** Estado de la imagen del producto. */
 export type EstadoImagen =
   | "READY"
   | "PROCESSING"
@@ -105,7 +96,7 @@ export interface Producto {
   id_producto: string;
   titulo: string;
   handle: string;
-  estado: EstadoProductoShopify;
+  estado: ProductStatus;
   proveedor: string | null;
   tipo: string | null;
   tags: string[];
@@ -120,7 +111,7 @@ export interface Producto {
   opciones: OpcionProducto[];
   variantes: VarianteProducto[];
   creado: string;
-  /** Origen Dropify: el producto trae la ficha `dropi._dropi_product`. */
+  /** Producto importado del MCP de Dropi. */
   es_dropi: boolean;
   /** Id del producto en el catálogo de Dropi. */
   id_dropi: string | null;
@@ -130,16 +121,8 @@ export interface Producto {
   categoria: string | null;
   /** Precio de venta sugerido por Dropi. */
   precio_sugerido: number | null;
-  /** Campos que Dropify sobrescribirá al sincronizar. */
-  dropi_sobrescribe: CampoProductoDropi[];
 }
 
-/** Campos que Dropify puede reescribir desde su ficha al sincronizar. */
-export type CampoProductoDropi =
-  | "titulo"
-  | "descripcion_html"
-  | "precio"
-  | "imagenes";
 
 export interface ProductosPagina {
   productos: Producto[];
@@ -166,16 +149,11 @@ export interface ProductoInput {
   descripcion_html?: string;
   tipo?: string;
   tags?: string[];
-  // Sin `estado`: publicarlo, archivarlo o pasarlo a borrador se hace en Shopify.
-  // Sin `proveedor`: en Shopify es el `vendor`, que también usa el marketplace.
 }
 
 export interface VarianteInput {
   id_variante: string;
   precio?: number;
-  // Sin `costo`: vive en el cost del inventoryItem y solo se cambia en Shopify.
-  // Sin `sku`: Shopify lo usa para sincronizar inventario y feeds.
-  // Sin `stock`: el inventario se ajusta en Shopify.
 }
 
 // ------------------------------------------------------------- Envíos
@@ -191,105 +169,4 @@ export interface Municipio {
   id: string;
   departamento_id: string;
   nombre: string;
-}
-
-// -------------------------------------------------------------- Pedidos
-// Los pedidos viven en Shopify (fuente de verdad); el backend solo los lee y
-// crea vía GraphQL. `id_pedido` es el GID `gid://shopify/Order/...`.
-export type EstadoFinancieroPedido =
-  | "PENDING"
-  | "AUTHORIZED"
-  | "PARTIALLY_PAID"
-  | "PAID"
-  | "PARTIALLY_REFUNDED"
-  | "REFUNDED"
-  | "VOIDED";
-
-export interface PedidoListado {
-  id_pedido: string;
-  numero: string;
-  estado_financiero: EstadoFinancieroPedido;
-  total: number;
-  creado: string;
-  cliente: string | null;
-  nota: string | null;
-  ciudad: string | null;
-  departamento: string | null;
-}
-
-export interface PedidoCliente {
-  nombre: string;
-  apellido: string;
-  email: string | null;
-  telefono: string | null;
-}
-
-export interface PedidoDireccionEnvio {
-  calle: string | null;
-  departamento: string | null;
-  ciudad: string | null;
-  pais: string | null;
-  codigo_postal: string | null;
-}
-
-export interface PedidoItem {
-  id: string;
-  titulo: string;
-  cantidad: number;
-  sku: string | null;
-  precio_unitario: number;
-  variante: string | null;
-  producto: string | null;
-}
-
-export interface PedidoDetalle {
-  id_pedido: string;
-  numero: string;
-  estado_financiero: EstadoFinancieroPedido;
-  total: number;
-  moneda: string | null;
-  creado: string;
-  nota: string | null;
-  cliente: PedidoCliente | null;
-  direccion_envio: PedidoDireccionEnvio | null;
-  items: PedidoItem[] | null;
-}
-
-export interface PaginaPedidos {
-  pedidos: PedidoListado[];
-  tiene_mas: boolean;
-  cursor_siguiente: string | null;
-}
-
-export interface ResultadoCrearPedido {
-  ok: boolean;
-  mensaje: string;
-  pedido: PedidoListado | null;
-}
-
-export interface ItemPedidoInput {
-  id_variante: string;
-  cantidad: number;
-}
-
-export interface ClientePedidoInput {
-  nombre: string;
-  apellido: string;
-  email: string;
-  telefono: string;
-}
-
-export interface DireccionEnvioInput {
-  calle: string;
-  departamento: string;
-  ciudad: string;
-}
-
-/** `pending` es el default: todo pedido se crea contraentrega. */
-export interface CrearPedidoInput {
-  cliente: ClientePedidoInput;
-  direccion_envio: DireccionEnvioInput;
-  items: ItemPedidoInput[];
-  estado_financiero?: "pending" | "paid";
-  nota?: string;
 }

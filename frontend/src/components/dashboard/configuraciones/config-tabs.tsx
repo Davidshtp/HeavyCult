@@ -14,6 +14,7 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
+  { href: "/dashboard/configuraciones/dropi", label: "Dropi", icon: KeyRoundIcon, adminOnly: true },
   {
     href: "/dashboard/configuraciones/perfil",
     label: "Mi perfil",

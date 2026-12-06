@@ -74,7 +74,6 @@ export class MetaAdsController {
       adAccountId: dto.ad_account_id,
     });
 
-    // A diferencia de Shopify, acá siempre se guarda: si la prueba falla, el
     // usuario necesita ver el mensaje de Meta y poder corregir un solo campo
     // desde el panel en vez de reescribir las cuatro credenciales.
     const guardada = await this.guardarIntegracion(

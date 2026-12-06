@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { EVOLUTION_TIMEOUT_MS } from '../../../config/constants';
 import type { CredencialesWhatsapp } from '../../core/whatsapp-provider.interface';
 
-const TIMEOUT_POR_DEFECTO_MS = 15000;
+const TIMEOUT_POR_DEFECTO_MS = 60000;
 
 export class EvolutionApiError extends Error {
   constructor(

@@ -244,6 +244,9 @@ export class WebhookService {
           : 'Error desconocido al procesar el evento.';
       await this.eventoRepository.save(evento);
       this.logger.warn(
+        `Webhook fallido: tipo=${evento.tipo}, instancia=${evento.id_instancia}, evento=${evento.id_evento}, hash=${hashPayload(evento.payload)}`,
+      );
+      this.logger.warn(
         `No se pudo procesar el evento de WhatsApp ${evento.id_evento}: ${evento.error ?? 'error desconocido'}`,
       );
     }

@@ -10,7 +10,6 @@ import {
   PencilIcon,
   PlugIcon,
   PlusIcon,
-  StoreIcon,
   Trash2Icon,
   TruckIcon,
   type LucideIcon,
@@ -38,7 +37,6 @@ const ICONOS_PLATAFORMA: Record<PlataformaIntegracion, LucideIcon> = {
   META_ADS: MegaphoneIcon,
   TIKTOK: FilmIcon,
   WHATSAPP: MessageCircleIcon,
-  SHOPIFY: StoreIcon,
   SERVIENTREGA: TruckIcon,
   INTER_RAPIDISIMO: TruckIcon,
   COORDINADORA: TruckIcon,
@@ -48,6 +46,7 @@ const ICONOS_PLATAFORMA: Record<PlataformaIntegracion, LucideIcon> = {
 export function IntegracionesPanel() {
   const [conexiones, setConexiones] = useState<Integracion[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [probando, setProbando] = useState<number | null>(null);
   const [modal, setModal] = useState<{ abierto: boolean; conexion: Integracion | null }>({
     abierto: false,
@@ -59,8 +58,24 @@ export function IntegracionesPanel() {
   }
 
   useEffect(() => {
-    recargar().finally(() => setCargando(false));
+    recargar()
+      .catch((error: unknown) => setErrorCarga(
+        error instanceof Error ? error.message : "No se pudieron cargar las conexiones.",
+      ))
+      .finally(() => setCargando(false));
   }, []);
+
+  async function reintentar() {
+    setCargando(true);
+    setErrorCarga(null);
+    try {
+      await recargar();
+    } catch (error) {
+      setErrorCarga(error instanceof Error ? error.message : "No se pudieron cargar las conexiones.");
+    } finally {
+      setCargando(false);
+    }
+  }
 
   async function manejarActivo(conexion: Integracion) {
     const activo = !conexion.activo;
@@ -147,10 +162,20 @@ export function IntegracionesPanel() {
             <Skeleton key={i} className="h-52 rounded-xl" />
           ))}
         </div>
+      ) : errorCarga ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 p-5">
+          <p className="mb-3 text-sm text-destructive">{errorCarga}</p>
+          <Button variant="outline" onClick={reintentar}>Reintentar</Button>
+        </div>
+      ) : conexiones.length === 0 ? (
+        <p className="rounded-xl border border-white/10 p-6 text-sm text-muted-foreground">
+          Todavía no tienes conexiones configuradas. Usa Agregar conexión para empezar.
+        </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {conexiones.map((conexion) => {
-            const Icon = ICONOS_PLATAFORMA[conexion.plataforma];
+            const compatible = Object.hasOwn(ICONOS_PLATAFORMA, conexion.plataforma);
+            const Icon = compatible ? ICONOS_PLATAFORMA[conexion.plataforma] : PlugIcon;
             return (
               <Card key={conexion.id_integracion} className="gap-3">
                 <CardContent className="flex h-full flex-col gap-3">
@@ -175,7 +200,7 @@ export function IntegracionesPanel() {
 
                   <div>
                     <p className="font-mono text-[0.75rem] tracking-[0.15em] text-muted-foreground uppercase">
-                      {PLATAFORMA_INTEGRACION_LABEL[conexion.plataforma]}
+                      {compatible ? PLATAFORMA_INTEGRACION_LABEL[conexion.plataforma] : "Plataforma no disponible"}
                     </p>
                     <p className="mt-1 text-base font-medium">{conexion.etiqueta}</p>
                     <p className="mt-1 font-mono text-[0.85rem] text-brand-300/80">
@@ -222,7 +247,7 @@ export function IntegracionesPanel() {
                       variant="outline"
                       size="sm"
                       onClick={() => manejarProbar(conexion)}
-                      disabled={probando === conexion.id_integracion}
+                      disabled={!compatible || probando === conexion.id_integracion}
                     >
                       {probando === conexion.id_integracion ? (
                         <Loader2Icon className="size-3.5 animate-spin" />
@@ -235,6 +260,7 @@ export function IntegracionesPanel() {
                       variant="outline"
                       size="sm"
                       onClick={() => manejarActivo(conexion)}
+                      disabled={!compatible}
                     >
                       {conexion.activo ? "Desactivar" : "Activar"}
                     </Button>
@@ -242,6 +268,7 @@ export function IntegracionesPanel() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => setModal({ abierto: true, conexion })}
+                      disabled={!compatible}
                       aria-label={`Editar ${conexion.etiqueta}`}
                     >
                       <PencilIcon className="size-3.5" />

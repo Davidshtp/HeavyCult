@@ -4,7 +4,6 @@ export const PLATAFORMA_INTEGRACION_LABEL: Record<PlataformaIntegracion, string>
   META_ADS: "Meta Ads",
   TIKTOK: "TikTok",
   WHATSAPP: "WhatsApp Business",
-  SHOPIFY: "Shopify",
   SERVIENTREGA: "Servientrega",
   INTER_RAPIDISIMO: "Inter Rapidísimo",
   COORDINADORA: "Coordinadora",

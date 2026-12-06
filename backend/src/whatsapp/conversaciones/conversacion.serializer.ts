@@ -12,6 +12,7 @@ import {
   type ProveedorWhatsapp,
   type TipoMensaje,
 } from '../entity/whatsapp.enums';
+import type { DatosComercialesConversacion } from '../core/contexto-comercial';
 
 export interface MensajeSerializado {
   id_mensaje: number;
@@ -26,6 +27,7 @@ export interface MensajeSerializado {
   estado: EstadoMensaje;
   fecha_creacion: string;
   es_entrante: boolean;
+  fromMe: boolean;
 }
 
 export interface ContactoSerializado {
@@ -57,8 +59,9 @@ export interface ConversacionSerializada {
   asignado_a: number | null;
   no_leidos: number;
   resumen_ia: string | null;
+  contexto_comercial: DatosComercialesConversacion | null;
   ultimo_mensaje_at: string | null;
-  id_pedido_shopify: string | null;
+  id_pedido_dropi: string | null;
   numero_pedido: string | null;
   fecha_creacion: string;
   contacto: ContactoSerializado;
@@ -80,6 +83,7 @@ export function serializarMensaje(mensaje: Mensaje): MensajeSerializado {
     estado: mensaje.estado,
     fecha_creacion: mensaje.fecha_creacion.toISOString(),
     es_entrante: mensaje.direccion === DireccionMensaje.ENTRANTE,
+    fromMe: mensaje.direccion === DireccionMensaje.SALIENTE,
   };
 }
 
@@ -124,10 +128,12 @@ export function serializarConversacion(
     asignado_a: conversacion.asignado_a,
     no_leidos: conversacion.no_leidos,
     resumen_ia: conversacion.resumen_ia,
+    contexto_comercial:
+      conversacion.contexto_comercial as DatosComercialesConversacion | null,
     ultimo_mensaje_at: conversacion.ultimo_mensaje_at
       ? conversacion.ultimo_mensaje_at.toISOString()
       : null,
-    id_pedido_shopify: conversacion.id_pedido_shopify,
+    id_pedido_dropi: conversacion.id_pedido_dropi,
     numero_pedido: conversacion.numero_pedido,
     fecha_creacion: conversacion.fecha_creacion.toISOString(),
     contacto: serializarContacto(contacto),

@@ -1,5 +1,2 @@
-import { PedidosPanel } from "@/components/dashboard/pedidos/pedidos-panel";
-
-export default function PedidosPage() {
-  return <PedidosPanel />;
-}
+import { DropiOrdersPanel } from "@/components/dashboard/pedidos/dropi-orders-panel";
+export default function OrdersPage() { return <DropiOrdersPanel />; }

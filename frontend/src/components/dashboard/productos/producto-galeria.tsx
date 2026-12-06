@@ -10,14 +10,6 @@ import {
 } from "lucide-react";
 import type { ImagenProducto } from "@/lib/types";
 
-/**
- * El CDN de Shopify recorta con `?width=`. Hay que respetar el separador porque
- * estas URLs ya traen `?v=...`: usar `?width` a secas rompería el parámetro.
- */
-export function urlImagen(url: string, ancho?: number): string {
-  if (!ancho) return url;
-  return url.includes("?") ? `${url}&width=${ancho}` : `${url}?width=${ancho}`;
-}
 
 export function ProductoGaleria({
   imagenes,
@@ -106,7 +98,7 @@ export function ProductoGaleria({
         <div className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.02]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={urlImagen(actual.url, 800)}
+            src={actual.url}
             alt={descripcion}
             width={actual.ancho ?? undefined}
             height={actual.alto ?? undefined}
@@ -173,7 +165,7 @@ export function ProductoGaleria({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={urlImagen(imagen.url, 220)}
+                  src={imagen.url}
                   alt=""
                   loading="lazy"
                   className="aspect-square w-full object-cover"
@@ -239,7 +231,7 @@ function VisorAmpliado({
       <div className="flex min-h-0 flex-1 items-center justify-center px-4 pb-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={urlImagen(actual.url, 2000)}
+          src={actual.url}
           alt={descripcion}
           onClick={(e) => e.stopPropagation()}
           className="max-h-full max-w-full object-contain"

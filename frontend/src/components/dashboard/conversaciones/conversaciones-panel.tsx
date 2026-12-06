@@ -31,10 +31,14 @@ import {
   type ActualizarContactoWhatsappInput,
   type ActualizarConversacionInput,
   type ConversacionWhatsapp,
+  type DireccionMensaje,
   type EstadoConversacion,
+  type EstadoMensaje,
   type EtapaConversacion,
   type FiltrosConversaciones,
   type MensajeWhatsapp,
+  type OrigenMensaje,
+  type TipoMensaje,
 } from "@/lib/whatsapp-api";
 import {
   useWhatsappSocket,
@@ -72,7 +76,22 @@ function fusionarMensajes(
   const mapa = new Map(
     actuales.map((mensaje) => [mensaje.id_mensaje, mensaje]),
   );
-  for (const mensaje of nuevos) mapa.set(mensaje.id_mensaje, mensaje);
+  for (const mensaje of nuevos) {
+    if (mensaje.wa_message_id) {
+      for (const [id, actual] of mapa) {
+        if (
+          id < 0 &&
+          actual.id_conversacion === mensaje.id_conversacion &&
+          actual.direccion === mensaje.direccion &&
+          actual.tipo === mensaje.tipo &&
+          actual.contenido === mensaje.contenido
+        ) {
+          mapa.delete(id);
+        }
+      }
+    }
+    mapa.set(mensaje.id_mensaje, mensaje);
+  }
   return [...mapa.values()].sort((a, b) => a.id_mensaje - b.id_mensaje);
 }
 
@@ -192,36 +211,99 @@ export function ConversacionesPanel() {
   const idSeleccionado = seleccionada?.id_conversacion ?? null;
 
   const enviarMedia = useCallback(
-    async (archivo: File, caption?: string, responderA?: string) => {
+    async (archivo: File | { dataUrl: string; tipo: string; nombre: string }, caption?: string, responderA?: string) => {
       if (!seleccionada) return;
-      const dataUrl = await new Promise<string>((resolver, rechazar) => {
-        const lector = new FileReader();
-        lector.onload = () => resolver(String(lector.result));
-        lector.onerror = () =>
-          rechazar(new Error("No se pudo leer el archivo."));
-        lector.readAsDataURL(archivo);
-      });
-      const tipo = archivo.type.startsWith("image/")
+      let dataUrl: string;
+      let tipoArchivo: string;
+      let nombreArchivo: string;
+      if (archivo instanceof File) {
+        dataUrl = await new Promise<string>((resolver, rechazar) => {
+          const lector = new FileReader();
+          lector.onload = () => resolver(String(lector.result));
+          lector.onerror = () =>
+            rechazar(new Error("No se pudo leer el archivo."));
+          lector.readAsDataURL(archivo);
+        });
+        tipoArchivo = archivo.type;
+        nombreArchivo = archivo.name;
+      } else {
+        dataUrl = archivo.dataUrl;
+        tipoArchivo = archivo.tipo;
+        nombreArchivo = archivo.nombre;
+      }
+      const tipo = tipoArchivo.startsWith("image/")
         ? "IMAGEN"
-        : archivo.type.startsWith("audio/")
+        : tipoArchivo.startsWith("audio/")
           ? "AUDIO"
-          : archivo.type.startsWith("video/")
+          : tipoArchivo.startsWith("video/")
             ? "VIDEO"
             : "DOCUMENTO";
-      const mensaje = await enviarMediaWhatsapp(
-        seleccionada.id_conversacion,
-        {
-          tipo,
-          media_data: dataUrl,
-          mime_type: archivo.type || "application/octet-stream",
-          nombre_archivo: archivo.name,
-          contenido: caption,
-          responder_a: responderA,
-        },
+
+      const idTemporal = -Date.now();
+      const ahora = new Date().toISOString();
+      const mensajeOptimista: MensajeWhatsapp = {
+        id_mensaje: idTemporal,
+        id_conversacion: seleccionada.id_conversacion,
+        wa_message_id: null,
+        direccion: "SALIENTE" as DireccionMensaje,
+        origen: "AGENTE" as OrigenMensaje,
+        tipo: tipo as TipoMensaje,
+        contenido: caption?.trim() || nombreArchivo || `[${tipo.toLowerCase()}]`,
+        media_url: dataUrl,
+        metadata: responderA ? { responder_a: responderA } : null,
+        estado: "PENDIENTE" as EstadoMensaje,
+        fecha_creacion: ahora,
+        es_entrante: false,
+        fromMe: true,
+      };
+
+      setMensajes((previos) => fusionarMensajes(previos, [mensajeOptimista]));
+      setConversaciones((previas) =>
+        previas.map((conversacion) =>
+          conversacion.id_conversacion === seleccionada.id_conversacion
+            ? {
+                ...conversacion,
+                modo: "HUMANO",
+                ultimo_mensaje: mensajeOptimista,
+                ultimo_mensaje_at: ahora,
+              }
+            : conversacion,
+        ),
       );
-      setMensajes((previos) => fusionarMensajes(previos, [mensaje]));
+      setSeleccionada((actual) =>
+        actual?.id_conversacion === seleccionada.id_conversacion
+          ? {
+              ...actual,
+              modo: "HUMANO",
+              ultimo_mensaje: mensajeOptimista,
+              ultimo_mensaje_at: ahora,
+            }
+          : actual,
+      );
+
+      try {
+        const mensaje = await enviarMediaWhatsapp(
+          seleccionada.id_conversacion,
+          {
+            tipo,
+            media_data: dataUrl,
+            mime_type: tipoArchivo || "application/octet-stream",
+            nombre_archivo: nombreArchivo,
+            contenido: caption,
+            responder_a: responderA,
+          },
+        );
+        setMensajes((previos) => fusionarMensajes(previos, [mensaje]));
+      } catch (error) {
+        setErrorEnvio(
+          mensajeError(error, "No se pudo enviar el archivo."),
+        );
+        if (idSeleccionado) {
+          await recargarMensajes(idSeleccionado);
+        }
+      }
     },
-    [seleccionada],
+    [seleccionada, idSeleccionado, recargarMensajes],
   );
 
   useEffect(() => {
@@ -396,6 +478,49 @@ export function ConversacionesPanel() {
     if (!seleccionada) return;
     setEnviando(true);
     setErrorEnvio(null);
+
+    const idTemporal = -Date.now();
+    const ahora = new Date().toISOString();
+    const mensajeOptimista: MensajeWhatsapp = {
+      id_mensaje: idTemporal,
+      id_conversacion: seleccionada.id_conversacion,
+      wa_message_id: null,
+      direccion: "SALIENTE" as DireccionMensaje,
+      origen: "AGENTE" as OrigenMensaje,
+      tipo: "TEXTO" as TipoMensaje,
+      contenido: texto,
+      media_url: null,
+      metadata: responderA ? { responder_a: responderA } : null,
+      estado: "PENDIENTE" as EstadoMensaje,
+      fecha_creacion: ahora,
+      es_entrante: false,
+      fromMe: true,
+    };
+
+    setMensajes((previos) => fusionarMensajes(previos, [mensajeOptimista]));
+    setConversaciones((previas) =>
+      previas.map((conversacion) =>
+        conversacion.id_conversacion === seleccionada.id_conversacion
+          ? {
+              ...conversacion,
+              modo: "HUMANO",
+              ultimo_mensaje: mensajeOptimista,
+              ultimo_mensaje_at: ahora,
+            }
+          : conversacion,
+      ),
+    );
+    setSeleccionada((actual) =>
+      actual?.id_conversacion === seleccionada.id_conversacion
+        ? {
+            ...actual,
+            modo: "HUMANO",
+            ultimo_mensaje: mensajeOptimista,
+            ultimo_mensaje_at: ahora,
+          }
+        : actual,
+    );
+
     try {
       const mensaje = await enviarMensajeWhatsapp(
         seleccionada.id_conversacion,
@@ -429,9 +554,25 @@ export function ConversacionesPanel() {
       setErrorEnvio(
         mensajeError(error, "No se pudo enviar el mensaje."),
       );
+      if (idSeleccionado) {
+        await recargarMensajes(idSeleccionado);
+      }
       throw error;
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function reintentarMensaje(mensaje: MensajeWhatsapp) {
+    if (mensaje.tipo !== "TEXTO" || !mensaje.contenido) return;
+    const responderA =
+      typeof mensaje.metadata?.responder_a === "string"
+        ? mensaje.metadata.responder_a
+        : undefined;
+    try {
+      await enviar(mensaje.contenido, responderA);
+    } catch {
+      // El error se muestra en el estado del chat.
     }
   }
 
@@ -639,6 +780,8 @@ export function ConversacionesPanel() {
               enviando={enviando}
               errorEnvio={errorEnvio ?? errorMensajes}
               onAbrirContacto={() => setMostrarContacto(true)}
+              onReintentar={reintentarMensaje}
+              websocketConectado={conectado}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">

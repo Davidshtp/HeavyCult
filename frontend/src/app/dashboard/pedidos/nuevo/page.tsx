@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { NuevoPedidoPanel } from "@/components/dashboard/pedidos/nuevo-pedido-panel";
+import { DropiCheckout } from "@/components/dashboard/pedidos/dropi-checkout";
 
 export default function NuevoPedidoPage() {
   return (
@@ -11,7 +11,7 @@ export default function NuevoPedidoPage() {
         </div>
       }
     >
-      <NuevoPedidoPanel />
+      <DropiCheckout />
     </Suspense>
   );
 }

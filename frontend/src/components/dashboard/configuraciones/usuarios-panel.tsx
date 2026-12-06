@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiRequest } from "@/lib/api";
+import { cambiarEstadoUsuario } from "@/lib/dashboard-api";
 import type { EstadoUsuario, RolUsuario, Usuario } from "@/lib/types";
 import { formatTiempoRelativo } from "@/lib/format";
 
@@ -114,10 +115,7 @@ export function UsuariosPanel() {
 
   async function cambiarEstado(id: number, estado: EstadoUsuario) {
     try {
-      await apiRequest(`/users/${id}/estado`, {
-        method: "PATCH",
-        body: JSON.stringify({ estado }),
-      });
+      await cambiarEstadoUsuario(id, estado);
       setUsuarios((prev) =>
         prev.map((u) => (u.id_usuario === id ? { ...u, estado } : u)),
       );

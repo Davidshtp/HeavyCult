@@ -1,12 +1,7 @@
 /** Tags que nunca son una ciudad, aunque vengan en mayúsculas. */
 const TAGS_IGNORADOS = new Set(["DROPI"]);
 
-/**
- * La ciudad del proveedor no tiene campo propio en Shopify: viene como tag
- * suelto en mayúsculas (BELLO, BOGOTA, ENVIGADO) mientras las categorías van
- * capitalizadas (Salud, Moda, Otro). Se deduce por forma, así que conviene
- * tenerla en un solo lugar y no duplicar la regla.
- */
+
 export function esCiudad(tag: string): boolean {
   const limpio = tag.trim();
   if (limpio.length < 2 || limpio.length > 30) return false;

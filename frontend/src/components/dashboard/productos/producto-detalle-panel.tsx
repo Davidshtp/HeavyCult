@@ -1,4 +1,5 @@
 "use client";
+import { apiRequest } from "@/lib/api";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -65,24 +66,10 @@ import {
 } from "@/lib/dashboard-api";
 import { ApiClientError } from "@/lib/api";
 import type { BorradorProducto } from "@/lib/borrador-producto";
-import type { CampoProductoDropi, Producto, VarianteProducto } from "@/lib/types";
-
-/** Etiqueta legible de cada campo que Dropify reescribe al sincronizar. */
-const NOMBRE_CAMPO_DROPI: Record<CampoProductoDropi, string> = {
-  titulo: "el título",
-  descripcion_html: "la descripción",
-  precio: "el precio de venta",
-  imagenes: "las imágenes",
-};
-
-function listarCamposDropi(campos: CampoProductoDropi[]): string {
-  const nombres = campos.map((campo) => NOMBRE_CAMPO_DROPI[campo]);
-  if (nombres.length <= 1) return nombres.join("");
-  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
-}
+import type { Producto, VarianteProducto } from "@/lib/types";
 
 /**
- * Costo de la variante para la tabla: usa el costo por variante y, si Shopify no
+ * Costo de la variante para la tabla: usa el costo por variante y, si el catálogo local no
  * lo trae (unidad de costo vacía), cae al costo de la ficha de Dropi cuando el
  * producto tiene una sola variante (donde `costo_min` es exactamente ese costo).
  */
@@ -202,7 +189,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
       setProducto(await obtenerProducto(id));
     } catch (e) {
       if (e instanceof ApiClientError && e.statusCode === 404) {
-        setError("Ese producto ya no existe en Shopify.");
+        setError("Ese producto ya no existe en el catálogo local.");
         return;
       }
       if (e instanceof ApiClientError && e.statusCode === 403) {
@@ -257,7 +244,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
     }
 
     setGuardando(true);
-    const aviso = toast.loading("Guardando cambios en Shopify…");
+    const aviso = toast.loading("Guardando cambios en el catálogo local…");
     try {
       // Hasta tres mutaciones en paralelo y un único GET al final: el backend ya
       // no devuelve el producto, así que recargar evita que la vista se quede con
@@ -283,7 +270,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
       ]);
 
       setProducto(await obtenerProducto(id));
-      toast.success("Cambios guardados en Shopify.", {
+      toast.success("Cambios guardados en el catálogo local.", {
         id: aviso,
         description: [
           cambios ? "producto" : null,
@@ -599,19 +586,6 @@ export function ProductoDetallePanel({ id }: { id: string }) {
             </div>
           )}
 
-          {editando && producto.es_dropi && producto.dropi_sobrescribe.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-brand-500/25 bg-brand-500/10 px-4 py-2.5 text-sm text-brand-100">
-              <StoreIcon className="size-4 shrink-0" />
-              <span>
-                Producto administrado por Dropi: al sincronizar, Dropify
-                sobrescribirá
-              </span>
-              <span className="font-medium text-brand-200">
-                {listarCamposDropi(producto.dropi_sobrescribe)}.
-              </span>
-            </div>
-          )}
-
           {editando && borrador && (
             <section className="rounded-xl border border-white/10 bg-white/[0.02] p-5">
               <Seccion titulo="Tipo de producto" />
@@ -625,7 +599,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
                 className="h-10 text-sm"
               />
               <p className="mt-2 text-xs text-white/35">
-                Vaciar el campo quita el tipo en Shopify.
+                Vaciar el campo quita el tipo en el catálogo local.
                 {producto.es_dropi &&
                   " En productos de Dropi, el tipo refleja la categoría con la que se importó."}
               </p>
@@ -672,7 +646,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
                         {editando ? (
                           <span
                             className="flex items-center justify-center gap-1"
-                            title="El stock se ajusta en Shopify: aquí no se puede cambiar"
+                            title="El stock se ajusta en el catálogo local: aquí no se puede cambiar"
                           >
                             <LockIcon className="size-3" />
                             Stock
@@ -781,16 +755,17 @@ export function ProductoDetallePanel({ id }: { id: string }) {
                   onChange={setGarantias}
                 />
                 <p className="mt-2 text-xs text-white/35">
-                  Se guarda como texto en el metafield de Shopify, con un bloque
+                  Se guarda como texto en el catálogo local, con un bloque
                   por garantía separado por una línea en blanco.
                 </p>
               </section>
 
               <p className="text-xs text-white/35">
-                SKU, stock, costo, handle, estado y proveedor se administran en
-                Shopify; no se pueden cambiar desde acá.
-                {producto.es_dropi &&
-                  " El costo de los productos de Dropi se lee de su ficha en Dropify."}
+                El stock y costo provienen de Dropi. Tu contenido comercial se conserva.
+                <button type="button" className="ml-2 text-brand-300 underline" onClick={async () => {
+                  try { await apiRequest(`/catalog/products/${encodeURIComponent(id)}/refresh-source`, { method: "POST" }); window.location.reload(); }
+                  catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo actualizar el stock."); }
+                }}>Actualizar stock y costo</button>
               </p>
             </>
           )}
@@ -803,7 +778,7 @@ export function ProductoDetallePanel({ id }: { id: string }) {
         onOpenChange={setEliminando}
         onEliminado={async () => {
           setEliminando(false);
-          toast.success("Producto eliminado de Shopify.", {
+          toast.success("Producto eliminado de el catálogo local.", {
             description: producto?.titulo,
           });
           router.replace("/dashboard/productos");

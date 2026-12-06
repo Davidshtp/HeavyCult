@@ -12,14 +12,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [sidebarAbierto, setSidebarAbierto] = useState(false);
   const pathname = usePathname();
 
-  // El detalle de producto y la bandeja de conversaciones aprovechan todo el ancho
-  // disponible; el resto del dashboard se mantiene centrado y legible en max-w-6xl.
-  const detalleProducto =
-    !!pathname &&
-    pathname.startsWith("/dashboard/productos/") &&
-    pathname !== "/dashboard/productos/";
+  const esProductos =
+    pathname === "/dashboard/productos" ||
+    pathname.startsWith("/dashboard/productos/");
 
   const esConversaciones = pathname === "/dashboard/conversaciones";
+  const esPedidos =
+    pathname === "/dashboard/pedidos" ||
+    /^\/dashboard\/pedidos\/\d+$/.test(pathname);
 
   return (
     <PerfilProvider>
@@ -33,15 +33,22 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           />
           <div className="flex min-h-svh min-w-0 flex-1 flex-col">
             <Topbar onMenu={() => setSidebarAbierto(true)} />
-            <main className={cn("flex-1", esConversaciones && "flex flex-col min-h-0")}>
+            <main
+              className={cn(
+                "flex-1",
+                esConversaciones && "flex flex-col min-h-0",
+              )}
+            >
               <div
                 className={cn(
                   "mx-auto w-full",
                   esConversaciones
                     ? "flex-1 flex flex-col min-h-0 max-w-none px-3 sm:px-5 lg:px-6 py-3 sm:py-4"
-                    : detalleProducto
+                    : esProductos
                       ? "max-w-[1800px] px-5 sm:px-8 lg:px-12 py-6 sm:py-8 lg:py-10"
-                      : "max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-8",
+                      : esPedidos || pathname === "/dashboard"
+                        ? "max-w-[1480px] px-4 sm:px-8 lg:px-10 py-6 sm:py-8"
+                        : "max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-8",
                 )}
               >
                 {children}

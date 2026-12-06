@@ -37,6 +37,41 @@ export type EstadoMensaje =
   | "LEIDO"
   | "FALLIDO";
 
+export interface ProductoInteresConversacion {
+  id: string;
+  variante_id?: string | null;
+  titulo: string;
+  variante: string | null;
+  precio: number | null;
+  stock?: number | null;
+  moneda: string | null;
+  imagen_url: string | null;
+}
+
+export interface DatosComercialesConversacion {
+  producto_interes: ProductoInteresConversacion | null;
+  presupuesto: number | null;
+  moneda: string | null;
+  intencion_compra: "BAJA" | "MEDIA" | "ALTA" | null;
+  acepta_continuar: boolean | null;
+  pedido_confirmado: boolean;
+  pedido_en_proceso: {
+    items: Array<{
+      producto_id: string;
+      titulo: string;
+      variante: string | null;
+      cantidad: number;
+      precio_unitario: number | null;
+      moneda: string | null;
+    }>;
+    metodo_pago: string | null;
+    metodo_envio: string | null;
+    notas_entrega: string | null;
+  } | null;
+  ultima_actualizacion_por: "IA" | "AGENTE" | "SISTEMA" | null;
+  ultima_actualizacion_at: string | null;
+}
+
 export interface IntegracionWhatsapp {
   id_integracion: number;
   plataforma: "WHATSAPP";
@@ -114,6 +149,7 @@ export interface MensajeWhatsapp {
   estado: EstadoMensaje;
   fecha_creacion: string;
   es_entrante: boolean;
+  fromMe: boolean;
 }
 
 export interface ConversacionWhatsapp {
@@ -124,8 +160,9 @@ export interface ConversacionWhatsapp {
   asignado_a: number | null;
   no_leidos: number;
   resumen_ia: string | null;
+  contexto_comercial: DatosComercialesConversacion | null;
   ultimo_mensaje_at: string | null;
-  id_pedido_shopify: string | null;
+  id_pedido_dropi: string | null;
   numero_pedido: string | null;
   fecha_creacion: string;
   contacto: ContactoWhatsapp;

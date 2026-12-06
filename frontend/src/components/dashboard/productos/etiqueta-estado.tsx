@@ -1,37 +1,41 @@
 "use client";
 
-import type { EstadoProductoShopify } from "@/lib/types";
+import type { ProductStatus } from "@/lib/types";
 
-/**
- * Los productos usan los estados reales de Shopify (ACTIVE, ARCHIVED, DRAFT,
- * UNLISTED) y no el "activo/inactivo" del panel de usuarios, así que esta
- * etiqueta es aparte de EstadoBadge.
- */
-const ETIQUETA: Record<EstadoProductoShopify, string> = {
+
+const ETIQUETA: Record<ProductStatus, string> = {
   ACTIVE: "Activo",
   ARCHIVED: "Archivado",
   DRAFT: "Borrador",
   UNLISTED: "No listado",
 };
 
-const VARIANTES: Record<EstadoProductoShopify, string> = {
-  ACTIVE: "bg-emerald-500/15 text-emerald-300",
-  ARCHIVED: "bg-amber-500/15 text-amber-300",
-  DRAFT: "bg-muted text-muted-foreground",
-  UNLISTED: "bg-violet-500/15 text-violet-300",
+const VARIANTES: Record<ProductStatus, string> = {
+  ACTIVE: "border-emerald-400/40 text-emerald-200",
+  ARCHIVED: "border-amber-400/40 text-amber-200",
+  DRAFT: "border-zinc-400/40 text-zinc-200",
+  UNLISTED: "border-violet-400/40 text-violet-200",
+};
+
+const INDICADOR: Record<ProductStatus, string> = {
+  ACTIVE: "bg-emerald-400",
+  ARCHIVED: "bg-amber-400",
+  DRAFT: "bg-zinc-400",
+  UNLISTED: "bg-violet-400",
 };
 
 export function EtiquetaEstadoProducto({
   estado,
   className = "",
 }: {
-  estado: EstadoProductoShopify;
+  estado: ProductStatus;
   className?: string;
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[0.65rem] ${VARIANTES[estado]} ${className}`}
+      className={`inline-flex items-center gap-2 rounded-full border bg-zinc-950 px-3 py-1.5 text-xs leading-none font-semibold shadow-md shadow-black/25 ${VARIANTES[estado]} ${className}`}
     >
+      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${INDICADOR[estado]}`} />
       {ETIQUETA[estado]}
     </span>
   );

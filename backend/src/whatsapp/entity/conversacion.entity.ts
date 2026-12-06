@@ -58,16 +58,19 @@ export class Conversacion {
   @Column({ type: 'text', nullable: true, name: 'resumen_ia' })
   resumen_ia: string | null;
 
+  @Column({ type: 'jsonb', nullable: true, name: 'contexto_comercial' })
+  contexto_comercial: Record<string, unknown> | null;
+
   @Column({ type: 'timestamp', nullable: true, name: 'ultimo_mensaje_at' })
   ultimo_mensaje_at: Date | null;
 
   @Column({
     type: 'varchar',
-    length: 120,
+    length: 100,
     nullable: true,
-    name: 'id_pedido_shopify',
+    name: 'id_pedido_dropi',
   })
-  id_pedido_shopify: string | null;
+  id_pedido_dropi: string | null;
 
   @Column({
     type: 'varchar',

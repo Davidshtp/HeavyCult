@@ -63,6 +63,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Configuración",
     items: [
+      { href: "/dashboard/configuraciones/dropi", label: "Dropi", icon: PackageIcon, adminOnly: true },
       {
         href: "/dashboard/configuraciones/perfil",
         label: "Mi perfil",

@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import {
   actualizarIntegracion,
   conectarMetaAds,
-  conectarShopify,
   crearIntegracion,
   type IntegracionInput,
 } from "@/lib/dashboard-api";
@@ -30,9 +29,6 @@ interface Formulario {
   plataforma: PlataformaIntegracion;
   etiqueta: string;
   api_key: string;
-  shopify_tienda: string;
-  shopify_client_id: string;
-  shopify_client_secret: string;
   meta_app_id: string;
   meta_app_secret: string;
   meta_access_token: string;
@@ -43,9 +39,6 @@ const FORMULARIO_VACIO: Formulario = {
   plataforma: "META_ADS",
   etiqueta: "",
   api_key: "",
-  shopify_tienda: "",
-  shopify_client_id: "",
-  shopify_client_secret: "",
   meta_app_id: "",
   meta_app_secret: "",
   meta_access_token: "",
@@ -93,38 +86,13 @@ export function IntegracionFormModal({
     });
   }, [open, conexion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const esShopify = form.plataforma === "SHOPIFY";
   const esMetaAds = form.plataforma === "META_ADS";
-  const conectandoDirecto = esShopify || esMetaAds;
+  const conectandoDirecto = esMetaAds;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setGuardando(true);
     try {
-      if (esShopify) {
-        try {
-          const { ok, mensaje } = await conectarShopify({
-            shop: form.shopify_tienda,
-            client_id: form.shopify_client_id,
-            client_secret: form.shopify_client_secret,
-          });
-          toast[ok ? "success" : "error"](mensaje);
-          onSaved({
-            plataforma: "SHOPIFY",
-            etiqueta: `Shopify (${form.shopify_tienda})`,
-            api_key: "",
-          });
-          onOpenChange(false);
-        } catch (error) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "No se pudo conectar con Shopify.",
-          );
-        }
-        return;
-      }
-
       if (esMetaAds) {
         try {
           const { ok, mensaje } = await conectarMetaAds({
@@ -201,9 +169,7 @@ export function IntegracionFormModal({
                 : "Guardando…"
               : esEdicion
                 ? "Guardar cambios"
-                : esShopify
-                  ? "Conectar con Shopify"
-                  : esMetaAds
+                : esMetaAds
                     ? "Conectar con Meta Ads"
                     : "Agregar conexión"}
           </Button>
@@ -243,63 +209,7 @@ export function IntegracionFormModal({
           )}
         </div>
 
-        {esShopify ? (
-          <div className="grid gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="co-shop-tienda" className={labelCls}>
-                Dominio de la tienda
-              </Label>
-              <Input
-                id="co-shop-tienda"
-                value={form.shopify_tienda}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, shopify_tienda: e.target.value }))
-                }
-                required
-                placeholder="heavycult.myshopify.com"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="co-shop-client-id" className={labelCls}>
-                Client ID (API key)
-              </Label>
-              <Input
-                id="co-shop-client-id"
-                value={form.shopify_client_id}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, shopify_client_id: e.target.value }))
-                }
-                required
-                placeholder="32 caracteres hexadecimales"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="co-shop-client-secret" className={labelCls}>
-                Client Secret
-              </Label>
-              <Input
-                id="co-shop-client-secret"
-                type="password"
-                autoComplete="off"
-                value={form.shopify_client_secret}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    shopify_client_secret: e.target.value,
-                  }))
-                }
-                required
-                placeholder="shpss_…"
-              />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Al conectar, el backend obtiene el token automáticamente (Client
-              Credentials), lo guarda cifrado junto con las credenciales de la
-              tienda y prueba la conexión. Los tokens expiran a las 24 h y se
-              renuevan solos.
-            </p>
-          </div>
-        ) : esMetaAds ? (
+        {esMetaAds ? (
           <div className="grid gap-3">
             <div className="grid gap-2">
               <Label htmlFor="co-meta-app-id" className={labelCls}>

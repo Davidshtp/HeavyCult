@@ -8,6 +8,9 @@ import {
   Clock3Icon,
   Maximize2Icon,
   ReplyIcon,
+  RotateCcwIcon,
+  CopyIcon,
+  DownloadIcon,
   XIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -37,9 +40,15 @@ function IconoEstado({ estado }: { estado: EstadoMensaje }) {
 export function BurbujaMensaje({
   mensaje,
   onResponder,
+  onIrACita,
+  onReintentar,
+  compacto = false,
 }: {
   mensaje: MensajeWhatsapp;
   onResponder: (mensaje: MensajeWhatsapp) => void;
+  onIrACita: (id: string) => void;
+  onReintentar: (mensaje: MensajeWhatsapp) => void;
+  compacto?: boolean;
 }) {
   const saliente = !mensaje.es_entrante;
   const [visorAbierto, setVisorAbierto] = useState(false);
@@ -53,6 +62,8 @@ export function BurbujaMensaje({
   const contenidoCitado =
     typeof mensaje.metadata?.responder_a_contenido === "string"
       ? mensaje.metadata.responder_a_contenido
+      : typeof mensaje.metadata?.responder_a_contenido_directo === "string"
+        ? mensaje.metadata.responder_a_contenido_directo
       : null;
   const citaEntrante = mensaje.metadata?.responder_a_es_entrante === true;
   const nombreCitado =
@@ -63,14 +74,31 @@ export function BurbujaMensaje({
   const mediaCitada =
     typeof mensaje.metadata?.responder_a_media_url === "string"
       ? mensaje.metadata.responder_a_media_url
+      : typeof mensaje.metadata?.responder_a_media_url_directo === "string"
+        ? mensaje.metadata.responder_a_media_url_directo
       : null;
   const tipoCitado =
     typeof mensaje.metadata?.responder_a_tipo === "string"
       ? mensaje.metadata.responder_a_tipo
+      : typeof mensaje.metadata?.responder_a_tipo_directo === "string"
+        ? mensaje.metadata.responder_a_tipo_directo
       : null;
+  const tieneReferencia =
+    typeof mensaje.metadata?.responder_a === "string" ||
+    typeof mensaje.metadata?.mensaje_citado === "string" ||
+    mensaje.metadata?.tiene_cita === true;
 
   function iniciarDeslizamiento(evento: React.PointerEvent<HTMLDivElement>) {
     if (!evento.isPrimary) return;
+    const objetivo = evento.target as HTMLElement;
+    if (
+      objetivo.closest('[data-media="true"]') ||
+      objetivo.closest('button[aria-label="Ver imagen en grande"]') ||
+      objetivo.tagName === 'IMG' ||
+      objetivo.tagName === 'VIDEO'
+    ) {
+      return;
+    }
     inicioDeslizamiento.current = {
       x: evento.clientX,
       pointerId: evento.pointerId,
@@ -135,6 +163,7 @@ export function BurbujaMensaje({
           }}
           className={cn(
             "relative z-10 max-w-[86%] touch-pan-y select-none rounded-2xl px-3.5 py-2.5 text-sm shadow-sm sm:max-w-[72%]",
+            compacto && "rounded-t-md py-2",
             saliente
               ? "rounded-br-md border border-brand-500/25 bg-brand-500/15 text-white"
               : "rounded-bl-md border border-white/10 bg-white/[0.055] text-white/90",
@@ -145,8 +174,26 @@ export function BurbujaMensaje({
               Respuesta IA
             </span>
           )}
-          {contenidoCitado && (
-            <div className="mb-2 rounded-lg border-l-2 border-brand-300/70 bg-black/20 px-2.5 py-1.5">
+          {saliente && mensaje.origen === "AGENTE" && (
+            <span className="mb-1 block text-[0.65rem] font-semibold tracking-wider text-white/45 uppercase">
+              Agente
+            </span>
+          )}
+          {(contenidoCitado || mediaCitada || tieneReferencia) && (
+            <button
+              type="button"
+              onClick={() => {
+                const id =
+                  typeof mensaje.metadata?.responder_a === "string"
+                    ? mensaje.metadata.responder_a
+                    : typeof mensaje.metadata?.mensaje_citado === "string"
+                      ? mensaje.metadata.mensaje_citado
+                      : null;
+                if (id) onIrACita(id);
+              }}
+              className="mb-2 block w-full rounded-lg border-l-2 border-brand-300/70 bg-black/20 px-2.5 py-1.5 text-left transition-colors hover:bg-white/10"
+              aria-label="Ir al mensaje citado"
+            >
               <p className="text-[0.65rem] font-semibold text-brand-200/90">
                 {citaEntrante ? nombreCitado : "Tú"}
               </p>
@@ -163,24 +210,39 @@ export function BurbujaMensaje({
                   preload="metadata"
                   className="mt-1 max-h-20 max-w-32 rounded object-cover"
                 />
+              ) : mediaCitada && tipoCitado === "AUDIO" ? (
+                <audio src={mediaCitada} controls className="mt-1 max-w-full" />
+              ) : mediaCitada && tipoCitado === "DOCUMENTO" ? (
+                <span className="mt-1 block text-xs text-brand-100 underline">
+                  Documento adjunto
+                </span>
               ) : (
                 <p className="line-clamp-2 text-xs text-white/55">
-                  {contenidoCitado}
+                  {contenidoCitado ?? "Mensaje citado"}
                 </p>
               )}
-            </div>
+            </button>
           )}
           {mensaje.media_url && esImagen && (
-            <div className="group relative mb-2 overflow-hidden rounded-xl">
+            <div
+              className="group relative mb-2 overflow-hidden rounded-xl cursor-pointer"
+              onClick={() => setVisorAbierto(true)}
+              data-media="true"
+            >
               <img
                 src={mensaje.media_url}
                 alt={mensaje.contenido ?? "Imagen de WhatsApp"}
                 className="max-h-72 max-w-full cursor-zoom-in object-contain transition-transform duration-200 group-hover:scale-[1.02]"
-                onClick={() => setVisorAbierto(true)}
+                onError={() => {
+                  // Si la imagen no carga, ocultamos silenciosamente
+                }}
               />
               <button
                 type="button"
-                onClick={() => setVisorAbierto(true)}
+                onClick={(evento) => {
+                  evento.stopPropagation();
+                  setVisorAbierto(true);
+                }}
                 aria-label="Ver imagen en grande"
                 className="absolute right-2 bottom-2 rounded-lg border border-white/20 bg-black/60 p-2 text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 focus:opacity-100"
               >
@@ -219,6 +281,18 @@ export function BurbujaMensaje({
               Abrir documento
             </a>
           )}
+          {mensaje.media_url && (
+            <a
+              href={mensaje.media_url}
+              download
+              target="_blank"
+              rel="noreferrer"
+              className="mb-1 inline-flex items-center gap-1 text-[0.68rem] text-white/45 hover:text-white"
+            >
+              <DownloadIcon className="size-3" />
+              Descargar
+            </a>
+          )}
           {mensaje.contenido && !mensaje.contenido.startsWith("[") && (
             <p className="whitespace-pre-wrap break-words">{mensaje.contenido}</p>
           )}
@@ -229,52 +303,68 @@ export function BurbujaMensaje({
             )}
           >
             <span className="text-[0.65rem] text-white/35">
-              {formatHora(mensaje.fecha_creacion)}
+              <time title={new Date(mensaje.fecha_creacion).toLocaleString()}>
+                {formatHora(mensaje.fecha_creacion)}
+              </time>
             </span>
+            {saliente && mensaje.estado === "PENDIENTE" && (
+              <span className="text-[0.6rem] text-amber-200/80">
+                Sincronizando…
+              </span>
+            )}
             {saliente && (
               <span title={ESTADO_MENSAJE_LABEL[mensaje.estado]}>
                 <IconoEstado estado={mensaje.estado} />
               </span>
             )}
+            {mensaje.estado === "FALLIDO" && mensaje.tipo === "TEXTO" && (
+              <button
+                type="button"
+                onClick={() => onReintentar(mensaje)}
+                className="ml-1 inline-flex items-center gap-1 text-[0.65rem] text-rose-200 hover:text-white"
+                aria-label="Reintentar mensaje"
+              >
+                <RotateCcwIcon className="size-3" />
+                Reintentar
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (mensaje.contenido) {
+                  void navigator.clipboard.writeText(mensaje.contenido);
+                }
+              }}
+              className="ml-1 text-white/30 hover:text-white"
+              aria-label="Copiar mensaje"
+              title="Copiar mensaje"
+            >
+              <CopyIcon className="size-3" />
+            </button>
           </div>
         </div>
       </div>
-      {visorAbierto && mensaje.media_url && (esImagen || esVideo) && (
+      {visorAbierto && mensaje.media_url && esImagen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-8"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={esImagen ? "Imagen ampliada" : "Video ampliado"}
           onClick={() => setVisorAbierto(false)}
         >
           <button
             type="button"
             onClick={() => setVisorAbierto(false)}
-            aria-label="Cerrar vista ampliada"
-            className="absolute top-4 right-4 z-10 rounded-full border border-white/20 bg-black/50 p-2.5 text-white transition-colors hover:bg-white/15"
+            className="fixed top-4 right-4 z-[10000] rounded-full bg-black/60 p-2 text-white hover:bg-black/80"
+            aria-label="Cerrar"
           >
-            <XIcon className="size-5" />
+            <XIcon className="size-6" />
           </button>
-          <div
-            className="relative flex max-h-full max-w-6xl items-center justify-center"
-            onClick={(evento) => evento.stopPropagation()}
-          >
-            {esImagen ? (
-              <img
-                src={mensaje.media_url}
-                alt={mensaje.contenido ?? "Imagen de WhatsApp ampliada"}
-                className="max-h-[calc(100svh-4rem)] max-w-full rounded-xl object-contain shadow-2xl"
-              />
-            ) : (
-              <video
-                src={mensaje.media_url}
-                controls
-                autoPlay
-                preload="metadata"
-                className="max-h-[calc(100svh-4rem)] max-w-full rounded-xl bg-black shadow-2xl"
-              />
-            )}
-          </div>
+          <img
+            src={mensaje.media_url}
+            alt={mensaje.contenido ?? "Imagen ampliada"}
+            className="max-h-[95vh] max-w-[95vw] object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </>

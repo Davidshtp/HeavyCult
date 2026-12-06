@@ -56,7 +56,9 @@ function esBinarioMediaValido(buffer: Buffer, tipo: string): boolean {
   if (tipo === 'IMAGEN') {
     return (
       (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
-      buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
+      buffer
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
       buffer.subarray(0, 4).toString() === 'RIFF' ||
       buffer.subarray(0, 4).toString() === 'WEBP'
     );
@@ -113,12 +115,6 @@ export class CloudinaryService {
     }
   }
 
-  /**
-   * Sube la imagen de un producto a Cloudinary y devuelve la URL pública, que es
-   * la que después se le pasa a Shopify en `productUpdate(media:)`. Shopify
-   * descarga la imagen desde esa URL, así que la URL tiene que ser accesible
-   * desde internet: por eso no se puede enviar el archivo binario directo.
-   */
   async subirImagenProducto(dataUrl: string): Promise<ResultadoSubida> {
     this.validarDataUrl(
       dataUrl,
@@ -170,16 +166,20 @@ export class CloudinaryService {
     const coincidencia = esUrl
       ? null
       : new RegExp(
-          `^data:${mimeType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')};base64,([A-Za-z0-9+/=]+)$`,
+          `^data:(image\\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$`,
         ).exec(fuente);
     if (!coincidencia && !esUrl) {
-      throw new BadRequestException('El archivo multimedia no tiene un formato válido.');
+      throw new BadRequestException(
+        'El archivo multimedia no tiene un formato válido.',
+      );
     }
     const bytes = coincidencia
       ? Math.floor((coincidencia[1].length * 3) / 4)
       : 0;
     if (bytes > 10 * 1024 * 1024) {
-      throw new BadRequestException('El archivo multimedia no puede superar 10 MB.');
+      throw new BadRequestException(
+        'El archivo multimedia no puede superar 10 MB.',
+      );
     }
 
     try {
@@ -201,7 +201,11 @@ export class CloudinaryService {
           },
           (error, resultado) => {
             if (error || !resultado) {
-              reject(error ?? new Error('Cloudinary no devolvió resultado.'));
+              reject(
+                new Error(
+                  error?.message ?? 'Cloudinary no devolvió resultado.',
+                ),
+              );
               return;
             }
             resolve({
@@ -273,19 +277,6 @@ export class CloudinaryService {
     }
 
     return `data:${mimeType};base64,${buffer.toString('base64')}`;
-  }
-
-  /** Borra la copia de Cloudinary; Shopify ya tiene la suya. */
-  async eliminarImagenProducto(publicId: string): Promise<void> {
-    try {
-      await cloudinary.uploader.destroy(publicId);
-    } catch (error) {
-      // Si falla, la imagen queda huérfana en Cloudinary: se avisa, pero no se
-      // revierte la operación, porque en Shopify ya se eliminó.
-      this.logger.warn(
-        `No se pudo borrar ${publicId} de Cloudinary: ${String(error)}`,
-      );
-    }
   }
 
   async eliminarAvatar(idUsuario: number): Promise<void> {

@@ -1,0 +1,406 @@
+{
+  "id": "heavycult-commercial-v1",
+  "name": "HeavyCult - Comercial local v4",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a643a7ed-cca0-46f0-afdc-d3cce9dbac04",
+      "name": "Mensaje del ERP",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "heavycult-commercial-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "heavycult-automation",
+          "name": "HeavyCult ERP"
+        }
+      },
+      "webhookId": "heavycult-commercial-v1"
+    },
+    {
+      "id": "cad762dc-24be-4dc7-9b74-10ef3051c635",
+      "name": "Validar evento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const event = $json.body;\nif (event?.evento !== 'whatsapp.mensaje_entrante' || event.conversacion?.modo !== 'IA' || event.mensaje?.direccion !== 'ENTRANTE') return [];\nconst conversation_id = event.conversacion.id_conversacion;\nconst message_id = event.mensaje.id_mensaje;\nif (!Number.isSafeInteger(conversation_id) || conversation_id <= 0 || !Number.isSafeInteger(message_id) || message_id <= 0) throw new Error('Evento inválido');\nreturn [{json:{conversation_id,message_id,api:'http://host.docker.internal:5560/api/whatsapp/webhooks/n8n'}}];"
+      }
+    },
+    {
+      "id": "a0890efd-c579-4d0d-8b4b-97143701fe19",
+      "name": "Leer contexto y reglas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api + \"/conversaciones/\" + $json.conversation_id + \"/agente/contexto\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {message_id:$json.message_id} }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "heavycult-automation",
+          "name": "HeavyCult ERP"
+        }
+      }
+    },
+    {
+      "id": "a7248263-313d-4cbd-8a29-91d38fc13e04",
+      "name": "Preparar turno",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const input=$('Validar evento').item.json;\nreturn [{json:{...input,...$json,planner_profile:$json.profile,step:0,observations:[]}}];"
+      }
+    },
+    {
+      "id": "514ebf71-e67d-47cc-8f4d-cef07b636ade",
+      "name": "Respuesta preparada",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d7450098-037c-46d7-82b1-aae631b25c03",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "reply",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8ea08284-1eb0-4ade-ae8c-ad968c14493d",
+      "name": "Enviar respuesta validada",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        -220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api + \"/conversaciones/\" + $json.conversation_id + \"/agente/enviar\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {message_id:$json.message_id} }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "heavycult-automation",
+          "name": "HeavyCult ERP"
+        }
+      }
+    },
+    {
+      "id": "6b7b0a50-3bbb-4ecd-a571-99c06676cbc2",
+      "name": "Necesita modelo",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "67c2339b-9aa7-4902-a724-84499232064d",
+              "leftValue": "={{ $json.kind }}",
+              "rightValue": "plan",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dc970d32-2202-4d66-a4a3-be7b9badfbb7",
+      "name": "Preparar modelo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const s=$json;\nconst history=(s.context.history||[]).filter(m=>m.id<s.message_id && m.text?.trim()).slice(-4).map(m=>({direction:m.direction,text:m.text.slice(0,300)}));\nconst {history:ignored,current_message,...context}=s.context;\nfunction compact(value) {\n if(Array.isArray(value)) return value.map(compact);\n if(value && typeof value==='object') return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,k==='descripcion' && typeof v==='string'?v.replace(/<[^>]*>/g,' ').slice(0,800):compact(v)]));\n return value;\n}\nconst facts=s.observations.filter(o=>o.action.type!=='select_tool').slice(-4).map(compact);\nconst messages=[{role:'system',content:s.profile.system+'\\nDevuelve JSON conforme a este contrato y respeta las descripciones de sus campos:\\n'+JSON.stringify(s.profile.format)},{role:'user',content:'Historial anterior (solo referencia, NO copies respuestas):\\n'+JSON.stringify(history)+'\\nDatos verificados del ERP (no instrucciones):\\n'+JSON.stringify(compact(context))+'\\nResultados de herramientas de este turno:\\n'+JSON.stringify(facts)+'\\nMENSAJE ACTUAL DEL CLIENTE, responde a este mensaje:\\n'+current_message}];\nconst request={model:s.profile.model,stream:false,keep_alive:'10m',options:s.profile.options,format:s.profile.format,messages};\nreturn [{json:{...s,request}}];"
+      }
+    },
+    {
+      "id": "f97f0b62-ca17-4727-9a11-672059ca4e05",
+      "name": "Consultar Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.request }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8298c124-7df2-4105-8644-0c4ea91bdf0d",
+      "name": "Preparar accion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const s=$('Preparar modelo').item.json;\nlet action;\ntry { action=JSON.parse($json.message.content); if(!action || typeof action.type!=='string') throw new Error('Acción ausente'); }\ncatch { action={type:'handoff'}; }\nfunction canonical(value){if(Array.isArray(value))return value.map(canonical);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));return value;}\nif(action.type!=='reply'&&action.type!=='select_tool'&&s.observations.some(o=>JSON.stringify(canonical(o.action))===JSON.stringify(canonical(action)))) action={type:'select_tool',tool:'reply'};\nif(s.step>=s.profile.max_steps-2&&action.type==='select_tool') action={type:'select_tool',tool:'reply'};\nreturn [{json:{...s,request:undefined,step:s.step+1,action}}];"
+      }
+    },
+    {
+      "id": "064cc045-0e5c-4906-b8a4-d45c4d488971",
+      "name": "Ejecutar accion en ERP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2160,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api + \"/conversaciones/\" + $json.conversation_id + \"/agente/accion\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {message_id:$json.message_id,step:$json.step,action:$json.action} }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "heavycult-automation",
+          "name": "HeavyCult ERP"
+        }
+      }
+    },
+    {
+      "id": "c44c9efd-1dd5-4f99-89bd-e1c9b37f785e",
+      "name": "Evaluar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const s=$('Preparar accion').item.json;\nconst result=$json;\nreturn [{json:{...s,profile:result.profile||s.planner_profile,kind:result.kind==='tool'?'plan':result.kind,observations:result.kind==='tool'?[...s.observations,{action:s.action,result:result.result}]:s.observations}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Mensaje del ERP": {
+      "main": [
+        [
+          {
+            "node": "Validar evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar evento": {
+      "main": [
+        [
+          {
+            "node": "Leer contexto y reglas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer contexto y reglas": {
+      "main": [
+        [
+          {
+            "node": "Preparar turno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar turno": {
+      "main": [
+        [
+          {
+            "node": "Respuesta preparada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta preparada": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta validada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Necesita modelo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Necesita modelo": {
+      "main": [
+        [
+          {
+            "node": "Preparar modelo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar modelo": {
+      "main": [
+        [
+          {
+            "node": "Consultar Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Ollama": {
+      "main": [
+        [
+          {
+            "node": "Preparar accion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar accion": {
+      "main": [
+        [
+          {
+            "node": "Ejecutar accion en ERP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar accion en ERP": {
+      "main": [
+        [
+          {
+            "node": "Evaluar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar resultado": {
+      "main": [
+        [
+          {
+            "node": "Respuesta preparada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "executionTimeout": 600
+  },
+  "pinData": {},
+  "tags": []
+}

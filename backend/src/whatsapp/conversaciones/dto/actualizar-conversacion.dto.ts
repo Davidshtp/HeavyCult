@@ -5,6 +5,8 @@ import {
   EtapaConversacion,
   ModoConversacion,
 } from '../../entity/whatsapp.enums';
+import { IsObject } from 'class-validator';
+import type { DatosComercialesConversacion } from '../../core/contexto-comercial';
 
 export class ActualizarConversacionDto {
   @IsOptional()
@@ -30,4 +32,8 @@ export class ActualizarConversacionDto {
   @IsInt({ message: 'El responsable debe ser un número entero.' })
   @Min(1, { message: 'El responsable debe ser mayor que cero.' })
   asignado_a?: number | null;
+
+  @IsOptional()
+  @IsObject({ message: 'El contexto comercial debe ser un objeto.' })
+  contexto_comercial?: Partial<DatosComercialesConversacion>;
 }

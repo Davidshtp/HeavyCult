@@ -6,11 +6,7 @@ export interface BorradorGarantia {
   detalle: string;
 }
 
-/**
- * Lo que el admin puede cambiar desde el detalle. El resto (handle, estado,
- * proveedor, ciudad, costo, SKU y stock) se administra en Shopify: el backend
- * ni siquiera acepta esos campos, así que ni se muestran como inputs.
- */
+
 export interface BorradorProducto {
   titulo: string;
   descripcion_html: string;
@@ -32,11 +28,7 @@ export function crearBorrador(producto: Producto): BorradorProducto {
   };
 }
 
-/**
- * Compara contra el producto original y devuelve solo lo que cambió. Shopify
- * cobra por cada mutación y las respuestas llegan enteras, así que mandar campos
- * sin cambios solo cuesta latencia.
- */
+
 /** Campos del producto que el detalle puede cambiar. */
 export type CambiosProducto = Partial<Omit<BorradorProducto, "precios">>;
 
@@ -55,7 +47,6 @@ export function diferenciasProducto(
     producto.descripcion_html = borrador.descripcion_html.trim();
   }
 
-  // Shopify usa `null` para quitar el productType; "" no es válido.
   const tipo = borrador.tipo.trim();
   const tipoActual = original.tipo ?? "";
   if (tipo !== tipoActual) producto.tipo = tipo;
@@ -76,15 +67,15 @@ export function variantesConPrecioCambiado(
     const precio = borrador.precios[variante.id_variante];
     // Un input vacío deja `NaN`: se interpreta como "sin cambios".
     if (typeof precio !== "number" || !Number.isFinite(precio)) continue;
-    const redondeado = Math.round(precio);
-    if (redondeado !== variante.precio && redondeado > 0) {
+    const redondeado = Math.round(precio * 100) / 100;
+    if (redondeado !== variante.precio && redondeado >= 0) {
       cambios.push({ id_variante: variante.id_variante, precio: redondeado });
     }
   }
   return cambios;
 }
 
-/** Shopify no admite tags repetidos ni vacíos; compara sin distinguir mayúsculas. */
+
 export function normalizarTags(tags: string[]): string[] {
   const vistos = new Set<string>();
   const salida: string[] = [];

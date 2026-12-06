@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { ImagePlusIcon, Loader2Icon, StarIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { urlImagen } from "@/components/dashboard/productos/producto-galeria";
 import { cn } from "cn";
 import { comprimirImagen } from "@/lib/comprimir-imagen";
 import { confirmarToast } from "@/lib/confirmar-toast";
@@ -44,7 +43,7 @@ export function EditorImagenes({
         : `Subiendo ${archivos.length} imágenes…`,
     );
     try {
-      // Shopify procesa cada imagen por separado: unas pueden pasar y otras
+      // el catálogo local procesa cada imagen por separado: unas pueden pasar y otras
       // fallar, así que se cuenta en vez de asumir que todas entraron.
       let agregadas = 0;
       for (const archivo of Array.from(archivos)) {
@@ -84,7 +83,7 @@ export function EditorImagenes({
   async function borrar(imagen: ImagenProducto) {
     const etiqueta = imagen.alt || "esta imagen";
     const { id, seguro } = confirmarToast({
-      titulo: `Se va a eliminar ${etiqueta} del producto en Shopify.`,
+      titulo: `Se va a eliminar ${etiqueta} del producto en el catálogo local.`,
       detalle: "No se puede recuperar desde acá.",
     });
     if (!(await seguro)) return;
@@ -95,7 +94,7 @@ export function EditorImagenes({
     try {
       await eliminarImagenProducto(productoId, imagen.id);
       await alCambiar();
-      toast.success("Imagen eliminada de Shopify.", {
+      toast.success("Imagen eliminada de el catálogo local.", {
         id: aviso,
         description: etiqueta,
       });
@@ -115,7 +114,7 @@ export function EditorImagenes({
     const etiqueta = imagenes[indice]?.alt || "la imagen elegida";
     const aviso = toast.loading("Cambiando la portada…");
     try {
-      // Shopify toma el orden completo; la primera posición es la portada.
+      // el catálogo local toma el orden completo; la primera posición es la portada.
       const ids = [
         imagenes[indice]!.id,
         ...imagenes.filter((_, i) => i !== indice).map((imagen) => imagen.id),
@@ -146,7 +145,7 @@ export function EditorImagenes({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={urlImagen(imagen.url, 220)}
+              src={imagen.url}
               alt={imagen.alt ?? ""}
               loading="lazy"
               className="aspect-square w-full object-cover"
@@ -158,7 +157,7 @@ export function EditorImagenes({
               </span>
             )}
 
-            {/* Shopify procesa la imagen aparte: se avisa en vez de dejarla
+            {/* el catálogo local procesa la imagen aparte: se avisa en vez de dejarla
                 como lista cuando todavía se está descargando o ya falló. */}
             {imagen.estado && imagen.estado !== "READY" && (
               <span
@@ -195,7 +194,7 @@ export function EditorImagenes({
                 onClick={() => borrar(imagen)}
                 disabled={borrando !== null}
                 aria-label="Eliminar imagen"
-                title="Eliminar imagen de Shopify"
+                title="Eliminar imagen de el catálogo local"
                 className="rounded p-1.5 text-white/80 transition hover:bg-destructive/60 hover:text-white disabled:opacity-40"
               >
                 {borrando === imagen.id ? (

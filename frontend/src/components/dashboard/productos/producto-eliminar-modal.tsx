@@ -45,7 +45,7 @@ export function ProductoEliminarModal({
       toast.error(
         error instanceof Error
           ? error.message
-          : "No se pudo eliminar el producto de Shopify.",
+          : "No se pudo archivar el producto local.",
       );
     } finally {
       setEliminando(false);
@@ -56,8 +56,8 @@ export function ProductoEliminarModal({
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title="Eliminar producto de Shopify"
-      description="Se borra en la tienda real, no solo en este panel."
+      title="Archivar producto local"
+      description="Se conserva la ficha local y se retira de las ventas y búsquedas automáticas."
       footer={
         <>
           <Button
@@ -75,7 +75,7 @@ export function ProductoEliminarModal({
             disabled={!coincide || eliminando}
           >
             <Trash2Icon className="size-4" />
-            {eliminando ? "Eliminando…" : "Eliminar definitivamente"}
+            {eliminando ? "Eliminando…" : "Archivar producto"}
           </Button>
         </>
       }
@@ -101,12 +101,12 @@ export function ProductoEliminarModal({
         <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
           <div className="space-y-1.5">
-            <p className="font-medium">Esta acción es irreversible.</p>
+            <p className="font-medium">El producto se archivará en HeavyCult.</p>
             <ul className="list-inside list-disc space-y-1 text-destructive/90">
-              <li>El producto desaparece de tu tienda de Shopify.</li>
-              <li>Se pierden sus {producto.variantes.length} variante(s) y su stock.</li>
+              <li>El producto sigue existiendo en Dropi.</li>
+              <li>Se conservan sus {producto.variantes.length} variante(s) y tus ediciones.</li>
               <li>
-                Dropi ya no podrá encontrarlo por SKU al importar{" "}
+                Referencia de origen:{" "}
                 {producto.handle}.
               </li>
             </ul>

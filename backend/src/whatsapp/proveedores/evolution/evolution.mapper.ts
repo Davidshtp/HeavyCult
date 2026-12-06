@@ -24,6 +24,7 @@ export interface MensajeEntranteNormalizado {
   nombreContacto: string | null;
   timestamp: Date;
   metadata: Record<string, unknown> | null;
+  fromMe: boolean;
 }
 
 export interface CambioEstadoMensajeNormalizado {
@@ -88,6 +89,22 @@ function desenvolverMensaje(message: Registro): Registro {
   return actual;
 }
 
+function encontrarContextInfo(
+  valor: unknown,
+  profundidad = 0,
+): Registro | null {
+  if (!esRegistro(valor) || profundidad > 6) return null;
+  const directo =
+    registro(valor.contextInfo) ?? registro(valor.messageContextInfo);
+  if (directo) return directo;
+
+  for (const hijo of Object.values(valor)) {
+    const encontrado = encontrarContextInfo(hijo, profundidad + 1);
+    if (encontrado) return encontrado;
+  }
+  return null;
+}
+
 interface ContenidoMensaje {
   tipo: TipoMensaje;
   contenido: string;
@@ -97,19 +114,47 @@ function extraerMedia(
   data: Registro,
   message: Registro,
   tipo: TipoMensaje,
-): Pick<MensajeEntranteNormalizado, 'mediaUrl' | 'mediaData' | 'mediaMimeType' | 'mediaFileName'> {
-  if (![TipoMensaje.IMAGEN, TipoMensaje.AUDIO, TipoMensaje.VIDEO, TipoMensaje.DOCUMENTO].includes(tipo)) {
-    return { mediaUrl: null, mediaData: null, mediaMimeType: null, mediaFileName: null };
+): Pick<
+  MensajeEntranteNormalizado,
+  'mediaUrl' | 'mediaData' | 'mediaMimeType' | 'mediaFileName'
+> {
+  if (
+    ![
+      TipoMensaje.IMAGEN,
+      TipoMensaje.AUDIO,
+      TipoMensaje.VIDEO,
+      TipoMensaje.DOCUMENTO,
+    ].includes(tipo)
+  ) {
+    return {
+      mediaUrl: null,
+      mediaData: null,
+      mediaMimeType: null,
+      mediaFileName: null,
+    };
   }
   const mensaje = desenvolverMensaje(message);
-  const media = registro(
-    tipo === TipoMensaje.IMAGEN ? mensaje.imageMessage :
-    tipo === TipoMensaje.AUDIO ? mensaje.audioMessage :
-    tipo === TipoMensaje.VIDEO ? mensaje.videoMessage : mensaje.documentMessage,
-  ) ?? {};
-  const mediaData = texto(data.base64) ?? texto(message.base64) ?? texto(media.base64);
-  const mediaMimeType = texto(media.mimetype) ??
-    (tipo === TipoMensaje.IMAGEN ? 'image/jpeg' : tipo === TipoMensaje.AUDIO ? 'audio/ogg' : tipo === TipoMensaje.VIDEO ? 'video/mp4' : 'application/octet-stream');
+  const media =
+    registro(
+      tipo === TipoMensaje.IMAGEN
+        ? mensaje.imageMessage
+        : tipo === TipoMensaje.AUDIO
+          ? mensaje.audioMessage
+          : tipo === TipoMensaje.VIDEO
+            ? mensaje.videoMessage
+            : mensaje.documentMessage,
+    ) ?? {};
+  const mediaData =
+    texto(data.base64) ?? texto(message.base64) ?? texto(media.base64);
+  const mediaMimeType =
+    texto(media.mimetype) ??
+    (tipo === TipoMensaje.IMAGEN
+      ? 'image/jpeg'
+      : tipo === TipoMensaje.AUDIO
+        ? 'audio/ogg'
+        : tipo === TipoMensaje.VIDEO
+          ? 'video/mp4'
+          : 'application/octet-stream');
   return {
     mediaUrl: texto(media.url) ?? texto(data.mediaUrl),
     mediaData,
@@ -122,7 +167,10 @@ function extraerContenido(message: Registro): ContenidoMensaje | null {
   const mensaje = desenvolverMensaje(message);
 
   if (typeof mensaje.conversation === 'string') {
-    return { tipo: TipoMensaje.TEXTO, contenido: recortar(mensaje.conversation, MAX_TEXTO) };
+    return {
+      tipo: TipoMensaje.TEXTO,
+      contenido: recortar(mensaje.conversation, MAX_TEXTO),
+    };
   }
 
   const extended = registro(mensaje.extendedTextMessage);
@@ -245,7 +293,7 @@ function fechaDesdeTimestamp(valor: unknown): Date {
 }
 
 function extraerReferencia(message: Registro): Record<string, unknown> | null {
-  const contextInfo = registro(message.contextInfo);
+  const contextInfo = encontrarContextInfo(message);
   if (!contextInfo) return null;
 
   const referencia: Record<string, unknown> = {};
@@ -263,13 +311,31 @@ function extraerReferencia(message: Registro): Record<string, unknown> | null {
     }
   }
 
-  const cita = registro(contextInfo.quotedMessage);
-  const idCitado = texto(contextInfo.stanzaId);
+  const cita =
+    registro(contextInfo.quotedMessage) ?? registro(contextInfo.quoted_message);
+  const idCitado =
+    texto(contextInfo.stanzaId) ??
+    texto(contextInfo.stanzaID) ??
+    texto(contextInfo.stanza_id) ??
+    texto(contextInfo.stanzaId?.toString());
   if (idCitado) {
     referencia.mensaje_citado = idCitado;
   }
   if (cita) {
     referencia.tiene_cita = true;
+    const citadoTexto = extraerContenido(cita);
+    if (citadoTexto?.contenido) {
+      referencia.responder_a_contenido_directo = citadoTexto.contenido;
+    }
+    const citadoMedia = extraerMedia(
+      {},
+      cita,
+      citadoTexto?.tipo ?? TipoMensaje.TEXTO,
+    );
+    if (citadoMedia.mediaUrl)
+      referencia.responder_a_media_url_directo = citadoMedia.mediaUrl;
+    if (citadoTexto?.tipo)
+      referencia.responder_a_tipo_directo = citadoTexto.tipo;
   }
 
   return Object.keys(referencia).length > 0 ? referencia : null;
@@ -342,7 +408,7 @@ export class EvolutionMapper {
     if (!data) return null;
 
     const key = registro(data.key);
-    if (!key || key.fromMe === true) return null;
+    if (!key) return null;
 
     const remoteJid = texto(key.remoteJid);
     const alternativo =
@@ -364,6 +430,7 @@ export class EvolutionMapper {
         .digest('hex')
         .slice(0, 40);
 
+    const fromMe = key.fromMe === true;
     const nombre = texto(data.pushName);
     const multimedia = extraerMedia(data, message, contenido.tipo);
 
@@ -375,7 +442,8 @@ export class EvolutionMapper {
       ...multimedia,
       nombreContacto: nombre ? recortar(nombre, MAX_NOMBRE) : null,
       timestamp: fechaDesdeTimestamp(data.messageTimestamp),
-      metadata: extraerReferencia(message),
+      metadata: extraerReferencia(data),
+      fromMe,
     };
   }
 

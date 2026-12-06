@@ -21,7 +21,7 @@ export function EditorTags({
   function agregar() {
     const valor = nuevo.trim();
     if (!valor) return;
-    // Shopify no admite tags repetidos y compara sin distinguir mayúsculas.
+
     const yaExiste = tags.some(
       (tag) => tag.toLowerCase() === valor.toLowerCase(),
     );

@@ -5,11 +5,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { JWT_SECRET, SHOPIFY_API_VERSION } from '../config/constants';
+import { In, Repository } from 'typeorm';
+import { JWT_SECRET } from '../config/constants';
 import { ActualizarIntegracionDto } from './dto/actualizar-integracion.dto';
 import { CrearIntegracionDto } from './dto/crear-integracion.dto';
-import { ShopifyTokenService } from '../shopify/core/shopify-token.service';
 import { MetaAdsService } from '../meta/meta-ads.service';
 import {
   Integracion,
@@ -26,7 +25,6 @@ export interface ResultadoPrueba {
   mensaje: string;
 }
 
-const SHOPIFY_API_TIMEOUT_MS = 10000;
 const WHATSAPP_API_TIMEOUT_MS = 10000;
 
 /**
@@ -69,7 +67,6 @@ export class IntegracionService {
     @InjectRepository(Integracion)
     private readonly integracionRepository: Repository<Integracion>,
     private readonly configService: ConfigService,
-    private readonly shopifyTokenService: ShopifyTokenService,
     private readonly metaAdsService: MetaAdsService,
   ) {}
 
@@ -113,6 +110,7 @@ export class IntegracionService {
 
   async listar(): Promise<IntegracionSerializada[]> {
     const integraciones = await this.integracionRepository.find({
+      where: { plataforma: In(Object.values(PlataformaIntegracion)) },
       order: { fecha_creacion: 'DESC' },
     });
     return integraciones.map((integracion) => this.serializar(integracion));
@@ -188,10 +186,6 @@ export class IntegracionService {
   async probar(idIntegracion: number): Promise<ResultadoPrueba> {
     const integracion = await this.findById(idIntegracion);
 
-    if (integracion.plataforma === PlataformaIntegracion.SHOPIFY) {
-      await this.shopifyTokenService.renovarSiVencido(integracion);
-    }
-
     const apiKey = descifrarApiKey(this.secreto, integracion.api_key_cifrada);
 
     if (!apiKey) {
@@ -202,10 +196,7 @@ export class IntegracionService {
 
     let resultado: ResultadoPrueba;
 
-    if (integracion.plataforma === PlataformaIntegracion.SHOPIFY) {
-      const shop = integracion.config?.['shop'];
-      resultado = await this.consultarShopify(apiKey, shop);
-    } else if (integracion.plataforma === PlataformaIntegracion.META_ADS) {
+    if (integracion.plataforma === PlataformaIntegracion.META_ADS) {
       resultado = await this.consultarMetaAds(integracion, apiKey);
     } else if (integracion.plataforma === PlataformaIntegracion.WHATSAPP) {
       resultado = await this.consultarWhatsapp(integracion, apiKey);
@@ -334,109 +325,4 @@ export class IntegracionService {
       clearTimeout(temporizador);
     }
   }
-
-  private async consultarShopify(
-    apiKey: string,
-    shop?: string,
-  ): Promise<ResultadoPrueba> {
-    if (!shop) {
-      return {
-        ok: false,
-        mensaje:
-          'Esta conexión de Shopify no tiene registrada la tienda. Conéctala de nuevo desde Configuración → Conexiones.',
-      };
-    }
-
-    const base = shop.includes('.myshopify.com')
-      ? shop
-      : `${shop.replace(/\.myshopify\.com$/, '')}.myshopify.com`;
-    const url = `https://${base}/admin/api/${SHOPIFY_API_VERSION}/shop.json`;
-
-    const controlador = new AbortController();
-    const temporizador = setTimeout(
-      () => controlador.abort(),
-      SHOPIFY_API_TIMEOUT_MS,
-    );
-
-    try {
-      const respuesta = await fetch(url, {
-        headers: {
-          'X-Shopify-Access-Token': apiKey,
-          Accept: 'application/json',
-        },
-        signal: controlador.signal,
-      });
-
-      const cuerpo: unknown = await respuesta.json().catch(() => null);
-
-      if (respuesta.ok) {
-        const shopObj =
-          cuerpo && typeof cuerpo === 'object'
-            ? (cuerpo as Record<string, unknown>).shop
-            : null;
-        const nombre = extraerCampo(shopObj, 'name');
-        return {
-          ok: true,
-          mensaje: `Conexión verificada con Shopify${nombre ? ` (${nombre})` : ''} correctamente.`,
-        };
-      }
-
-      const detalle = extraerDetalleError(cuerpo);
-
-      if (respuesta.status === 401) {
-        return {
-          ok: false,
-          mensaje:
-            'El token de Shopify fue rechazado (401). Regenera el token en Configuración → Apps → Desarrollar apps.',
-        };
-      }
-      if (respuesta.status === 403) {
-        return {
-          ok: false,
-          mensaje:
-            'El token es válido pero la app no tiene los scopes necesarios. Verifica los scopes de Admin API en la app de Shopify.',
-        };
-      }
-      if (respuesta.status === 404) {
-        return {
-          ok: false,
-          mensaje: `No se encontró la tienda Shopify (${base}).`,
-        };
-      }
-      if (respuesta.status === 429) {
-        return {
-          ok: false,
-          mensaje:
-            'Shopify rechazó la petición por límite de uso (HTTP 429). Intenta nuevamente en un momento.',
-        };
-      }
-
-      return {
-        ok: false,
-        mensaje: `Shopify respondió con un error (HTTP ${respuesta.status})${detalle ? `: ${detalle}` : '.'}`,
-      };
-    } catch {
-      return {
-        ok: false,
-        mensaje:
-          'No se pudo contactar la API de Shopify (sin respuesta o tiempo de espera agotado).',
-      };
-    } finally {
-      clearTimeout(temporizador);
-    }
-  }
-}
-
-function extraerDetalleError(cuerpo: unknown): string | null {
-  const campo = extraerCampo(cuerpo, 'message');
-  return (
-    campo ?? extraerCampo(cuerpo, 'error') ?? extraerCampo(cuerpo, 'mensaje')
-  );
-}
-
-function extraerCampo(cuerpo: unknown, clave: string): string | null {
-  if (!cuerpo || typeof cuerpo !== 'object') return null;
-  const valor = (cuerpo as Record<string, unknown>)[clave];
-  if (typeof valor === 'string' && valor.trim()) return valor.trim();
-  return null;
 }

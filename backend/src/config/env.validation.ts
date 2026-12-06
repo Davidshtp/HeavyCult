@@ -13,7 +13,6 @@ export const envValidationSchema = Joi.object({
   DB_USER: Joi.string().required(),
   DB_PASSWORD: Joi.string().required(),
   DB_DATABASE: Joi.string().required(),
-  DB_SYNCHRONIZE: Joi.boolean().default(false),
 
   JWT_SECRET: Joi.string().min(32).required(),
   JWT_RECOVERY_SECRET: Joi.string().min(32).required(),
@@ -27,6 +26,13 @@ export const envValidationSchema = Joi.object({
   COOKIE_MAX_AGE_SECONDS: Joi.number().integer().positive().default(3600),
 
   FRONTEND_URL: Joi.string().uri().required(),
+  DROPI_ENCRYPTION_KEY: Joi.string()
+    .pattern(/^[a-fA-F0-9]{64}$/)
+    .allow('')
+    .optional(),
+  DROPI_OAUTH_CALLBACK_URL: Joi.string()
+    .uri()
+    .default('http://localhost:3000/api/dropi/oauth/callback'),
 
   BCRYPT_SALT_ROUNDS: Joi.number().integer().min(10).max(14).default(10),
   MAX_LOGIN_ATTEMPTS: Joi.number().integer().positive().default(5),
@@ -60,6 +66,12 @@ export const envValidationSchema = Joi.object({
     .uri({ scheme: ['http', 'https'] })
     .default('http://localhost:5560/api/whatsapp/webhooks/evolution'),
   EVOLUTION_TIMEOUT_MS: Joi.number().integer().positive().default(15000),
+  N8N_AUTOMATION_SECRET: Joi.string().min(32).allow('').optional(),
+  N8N_AUTOMATION_USER_ID: Joi.number().integer().positive().optional(),
+  N8N_INCOMING_WEBHOOK_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .optional(),
 
   ADMIN_NOMBRE: Joi.string().required(),
   ADMIN_APELLIDO: Joi.string().allow('').optional(),

@@ -62,11 +62,7 @@ const SANITIZAR: Config = {
   KEEP_CONTENT: true,
 };
 
-/**
- * Limpia HTML de Shopify antes de inyectarlo con `dangerouslySetInnerHTML`.
- * El `String()` es porque @types/dompurify devuelve `TrustedHTML`, que no
- * existe en runtime cuando el DOM no está disponible.
- */
+
 export function sanearHtml(html: string): string {
   return String(DOMPurify.sanitize(html, SANITIZAR));
 }

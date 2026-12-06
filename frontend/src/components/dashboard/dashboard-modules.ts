@@ -1,38 +1,38 @@
 import {
-  BarChart3Icon,
-  MegaphoneIcon,
-  MessagesSquareIcon,
-  PackageIcon,
-  TruckIcon,
+  MessagesSquare,
+  Package,
+  ShoppingBag,
+  type LucideIcon,
 } from "lucide-react";
-import { MODULES } from "@/components/auth/about-data";
 
-export interface DashboardModule {
-  id: string;
+interface DashboardModule {
   title: string;
   description: string;
-  tag: string;
-  href: string | null;
-  pronto: boolean;
-  icon: React.ComponentType<{ className?: string }>;
+  href: string;
+  adminOnly: boolean;
+  icon: LucideIcon;
 }
 
-const ICONOS: Record<number, React.ComponentType<{ className?: string }>> = {
-  0: MegaphoneIcon,
-  1: MessagesSquareIcon,
-  2: PackageIcon,
-  3: TruckIcon,
-  4: BarChart3Icon,
-};
-
-const ENLACES: Record<number, string> = {
-  1: "/dashboard/conversaciones",
-  2: "/dashboard/productos",
-};
-
-export const DASHBOARD_MODULES: DashboardModule[] = MODULES.map((m, i) => ({
-  ...m,
-  href: ENLACES[i] ?? null,
-  pronto: i !== 1 && i !== 2,
-  icon: ICONOS[i],
-}));
+export const DASHBOARD_MODULES: DashboardModule[] = [
+  {
+    title: "Tu catálogo",
+    description: "Edita precios, descripciones y garantías de tus productos.",
+    href: "/dashboard/productos",
+    adminOnly: true,
+    icon: Package,
+  },
+  {
+    title: "Pedidos en Dropi",
+    description: "Órdenes, transportadoras y seguimiento de entregas.",
+    href: "/dashboard/pedidos",
+    adminOnly: true,
+    icon: ShoppingBag,
+  },
+  {
+    title: "Conversaciones",
+    description: "Atiende a tus clientes y continúa tus ventas por WhatsApp.",
+    href: "/dashboard/conversaciones",
+    adminOnly: false,
+    icon: MessagesSquare,
+  },
+];

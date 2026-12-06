@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
 import { ContactosService } from '../contactos/contactos.service';
@@ -21,6 +25,8 @@ import {
 } from './conversacion.serializer';
 import type { ActualizarConversacionDto } from './dto/actualizar-conversacion.dto';
 import type { ListarConversacionesDto } from './dto/listar-conversaciones.dto';
+import type { ActualizarAutomatizacionDto } from '../webhook/dto/actualizar-automatizacion.dto';
+import { WhatsappAutomationService } from '../automation/whatsapp-automation.service';
 
 export interface PaginaConversaciones {
   conversaciones: ConversacionSerializada[];
@@ -48,6 +54,7 @@ export class ConversacionesService {
     private readonly contactosService: ContactosService,
     private readonly mensajesService: MensajesService,
     private readonly gateway: WhatsappGateway,
+    private readonly automationService: WhatsappAutomationService,
   ) {}
 
   async listar(dto: ListarConversacionesDto): Promise<PaginaConversaciones> {
@@ -56,8 +63,7 @@ export class ConversacionesService {
 
     // Usamos un subquery para filtrar por contacto cuando hay búsqueda,
     // y luego traemos las entidades Conversacion limpias para serializarlas.
-    const query = this.conversacionRepository
-      .createQueryBuilder('conv');
+    const query = this.conversacionRepository.createQueryBuilder('conv');
 
     if (dto.estado) {
       query.andWhere('conv.estado = :estado', { estado: dto.estado });
@@ -141,7 +147,7 @@ export class ConversacionesService {
     );
     if (!entidad) return null;
 
-    conversacion.no_leidos += 1;
+    if (!mensaje.fromMe) conversacion.no_leidos += 1;
     conversacion.ultimo_mensaje_at = entidad.fecha_creacion;
     await this.conversacionRepository.save(conversacion);
 
@@ -154,6 +160,17 @@ export class ConversacionesService {
 
     this.gateway.emitirMensajeNuevo(serializarMensaje(entidad));
     this.gateway.emitirConversacionActualizada(serializada);
+    if (!mensaje.fromMe && conversacion.modo === ModoConversacion.IA) {
+      void this.mensajesService
+        .listar(conversacion.id_conversacion, undefined, 20)
+        .then((pagina) =>
+          this.automationService.notificarMensajeEntrante(
+            serializada,
+            serializarMensaje(entidad),
+            pagina.mensajes,
+          ),
+        );
+    }
     return serializada;
   }
 
@@ -169,8 +186,78 @@ export class ConversacionesService {
     if (dto.asignado_a !== undefined) {
       conversacion.asignado_a = dto.asignado_a;
     }
+    if (dto.contexto_comercial !== undefined) {
+      conversacion.contexto_comercial = {
+        ...(conversacion.contexto_comercial ?? {}),
+        ...dto.contexto_comercial,
+      };
+    }
 
     await this.conversacionRepository.save(conversacion);
+    const serializada = await this.serializarUna(conversacion);
+    this.gateway.emitirConversacionActualizada(serializada);
+    return serializada;
+  }
+
+  async actualizarDesdeAutomatizacion(
+    idConversacion: number,
+    dto: Pick<ActualizarAutomatizacionDto, 'etapa' | 'contexto_comercial'>,
+  ): Promise<ConversacionSerializada> {
+    const conversacion = await this.obtenerEntidad(idConversacion);
+    if (conversacion.modo !== ModoConversacion.IA) {
+      throw new BadRequestException('La conversación no está en modo IA.');
+    }
+    if (
+      dto.etapa === EtapaConversacion.PEDIDO_CREADO &&
+      !conversacion.id_pedido_dropi
+    ) {
+      throw new BadRequestException(
+        'No se puede marcar el pedido como creado sin un ID confirmado de Dropi.',
+      );
+    }
+    if (dto.etapa !== undefined) conversacion.etapa = dto.etapa;
+    if (dto.contexto_comercial !== undefined) {
+      const contextoActual = conversacion.contexto_comercial ?? {};
+      const pedidoActual =
+        contextoActual.pedido_en_proceso &&
+        typeof contextoActual.pedido_en_proceso === 'object'
+          ? contextoActual.pedido_en_proceso
+          : {};
+      const pedidoNuevo =
+        dto.contexto_comercial.pedido_en_proceso &&
+        typeof dto.contexto_comercial.pedido_en_proceso === 'object'
+          ? dto.contexto_comercial.pedido_en_proceso
+          : undefined;
+      conversacion.contexto_comercial = {
+        ...contextoActual,
+        ...dto.contexto_comercial,
+        ...(pedidoNuevo
+          ? { pedido_en_proceso: { ...pedidoActual, ...pedidoNuevo } }
+          : {}),
+      };
+    }
+
+    const updated = await this.conversacionRepository
+      .createQueryBuilder()
+      .update()
+      .set({
+        ...(dto.etapa !== undefined ? { etapa: dto.etapa } : {}),
+        ...(dto.contexto_comercial !== undefined
+          ? { contexto_comercial: () => 'CAST(:context AS jsonb)' }
+          : {}),
+        fecha_actualizacion: new Date(),
+      })
+      .setParameter('context', JSON.stringify(conversacion.contexto_comercial))
+      .where('id_conversacion = :id AND modo = :mode AND estado <> :closed', {
+        id: idConversacion,
+        mode: ModoConversacion.IA,
+        closed: EstadoConversacion.CERRADA,
+      })
+      .execute();
+    if (!updated.affected)
+      throw new BadRequestException(
+        'La conversación ya no permite actualizaciones automáticas.',
+      );
     const serializada = await this.serializarUna(conversacion);
     this.gateway.emitirConversacionActualizada(serializada);
     return serializada;
@@ -209,8 +296,9 @@ export class ConversacionesService {
       asignado_a: null,
       no_leidos: 0,
       resumen_ia: null,
+      contexto_comercial: null,
       ultimo_mensaje_at: null,
-      id_pedido_shopify: null,
+      id_pedido_dropi: null,
       numero_pedido: null,
     });
 

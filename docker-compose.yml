@@ -1,4 +1,21 @@
 services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: heavycult-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_SECURE_COOKIE=false
+      - TZ=America/Bogota
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - heavycult-net
+
   evolution-postgres:
     image: postgres:15-alpine
     container_name: heavycult-evolution-postgres
@@ -75,6 +92,8 @@ networks:
     driver: bridge
 
 volumes:
+  n8n_data:
+    name: heavycult_n8n_data
   evolution_postgres_data:
     name: heavycult_evolution_postgres_data
   evolution_redis_data:

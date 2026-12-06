@@ -9,24 +9,20 @@
 //   - PATCH  /integraciones/:id      → actualizarIntegracion (solo admin)
 //   - DELETE /integraciones/:id      → eliminarIntegracion (solo admin)
 //   - POST   /integraciones/:id/probar → probarConexionIntegracion (solo admin)
-//   - POST   /auth/shopify/conectar   → conectarShopify (solo admin)
 //   - POST   /auth/meta/conectar      → conectarMetaAds (solo admin)
 import { apiRequest } from "@/lib/api";
 import type {
-  CrearPedidoInput,
   Departamento,
   DireccionOrden,
-  EstadoProductoShopify,
+  ProductStatus,
+  EstadoUsuario,
   Integracion,
   Municipio,
   OrdenProductos,
-  PaginaPedidos,
-  PedidoDetalle,
   PlataformaIntegracion,
   Producto,
   ProductosPagina,
   ProductoInput,
-  ResultadoCrearPedido,
   RolUsuario,
   Usuario,
   VarianteInput,
@@ -178,26 +174,6 @@ export async function probarConexionIntegracion(
   });
 }
 
-export interface ConectarShopifyInput {
-  shop: string;
-  client_id: string;
-  client_secret: string;
-}
-
-export interface ConectarShopifyResultado {
-  ok: boolean;
-  mensaje: string;
-}
-
-export async function conectarShopify(
-  input: ConectarShopifyInput,
-): Promise<ConectarShopifyResultado> {
-  return apiRequest<ConectarShopifyResultado>("/auth/shopify/conectar", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-}
-
 export interface ConectarMetaAdsInput {
   app_id: string;
   app_secret: string;
@@ -221,17 +197,16 @@ export async function conectarMetaAds(
 
 // ----------------------------------------------------------------- Productos
 // Backend conectado (solo admin):
-//   - GET    /shopify/productos?buscar=&pagina=&por_pagina=
-//   - POST   /shopify/productos/sincronizar
-//   - GET    /shopify/productos/:id
-//   - PATCH  /shopify/productos/:id
-//   - PATCH  /shopify/productos/:id/variantes
-//   - DELETE /shopify/productos/:id
+//   - GET    /catalog/products?buscar=&pagina=&por_pagina=
+//   - GET    /catalog/products/:id
+//   - PATCH  /catalog/products/:id
+//   - PATCH  /catalog/products/:id/variantes
+//   - DELETE /catalog/products/:id
 export interface ListarProductosParams {
   buscar?: string;
   pagina?: number;
   porPagina?: number;
-  estado?: EstadoProductoShopify;
+  estado?: ProductStatus;
   sinStock?: boolean;
   proveedor?: string;
   orden?: OrdenProductos;
@@ -251,19 +226,7 @@ export async function listarProductos(
   if (params.orden) query.set("orden", params.orden);
   if (params.direccion) query.set("direccion", params.direccion);
   const sufijo = query.size > 0 ? `?${query.toString()}` : "";
-  return apiRequest<ProductosPagina>(`/shopify/productos${sufijo}`);
-}
-
-export interface SincronizarResultado {
-  ok: boolean;
-  mensaje: string;
-  productos: number;
-}
-
-export async function sincronizarDropi(): Promise<SincronizarResultado> {
-  return apiRequest<SincronizarResultado>("/shopify/productos/sincronizar", {
-    method: "POST",
-  });
+  return apiRequest<ProductosPagina>(`/catalog/products${sufijo}`);
 }
 
 /** El backend envuelve las lecturas en `{ ok, producto }`. */
@@ -280,7 +243,7 @@ interface Escritura {
 
 export async function obtenerProducto(id: string): Promise<Producto> {
   const respuesta = await apiRequest<Envelope<Producto>>(
-    `/shopify/productos/${encodeURIComponent(id)}`,
+    `/catalog/products/${encodeURIComponent(id)}`,
   );
   return respuesta.producto;
 }
@@ -289,7 +252,7 @@ export async function actualizarProducto(
   id: string,
   input: ProductoInput,
 ): Promise<void> {
-  await apiRequest<Escritura>(`/shopify/productos/${encodeURIComponent(id)}`, {
+  await apiRequest<Escritura>(`/catalog/products/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(input),
   });
@@ -300,40 +263,36 @@ export async function actualizarVariantes(
   variantes: VarianteInput[],
 ): Promise<void> {
   await apiRequest<Escritura>(
-    `/shopify/productos/${encodeURIComponent(id)}/variantes`,
+    `/catalog/products/${encodeURIComponent(id)}/variantes`,
     { method: "PATCH", body: JSON.stringify({ variantes }) },
   );
 }
 
 export async function eliminarProducto(id: string): Promise<void> {
-  await apiRequest<void>(`/shopify/productos/${encodeURIComponent(id)}`, {
+  await apiRequest<void>(`/catalog/products/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
 
-/** La garantía es un metafield `multi_line_text_field`, no un campo del producto. */
+
 export async function actualizarGarantia(
   id: string,
   garantia: string,
 ): Promise<void> {
   await apiRequest<Escritura>(
-    `/shopify/productos/${encodeURIComponent(id)}/garantia`,
+    `/catalog/products/${encodeURIComponent(id)}/garantia`,
     { method: "PATCH", body: JSON.stringify({ garantia }) },
   );
 }
 
-/**
- * La imagen se manda como data URL ya comprimida: el backend la sube a Cloudinary
- * y le pasa la URL a Shopify. El límite de 4 MB del JSON es del backend, así que
- * comprimir en el navegador no es opcional.
- */
+
 export async function agregarImagenProducto(
   id: string,
   dataUrl: string,
   alt?: string | null,
 ): Promise<void> {
   await apiRequest<Escritura>(
-    `/shopify/productos/${encodeURIComponent(id)}/imagenes`,
+    `/catalog/products/${encodeURIComponent(id)}/imagenes`,
     {
       method: "POST",
       body: JSON.stringify({
@@ -350,18 +309,18 @@ export async function reordenarImagenesProducto(
   ids: string[],
 ): Promise<void> {
   await apiRequest<Escritura>(
-    `/shopify/productos/${encodeURIComponent(id)}/imagenes/orden`,
+    `/catalog/products/${encodeURIComponent(id)}/imagenes/orden`,
     { method: "PATCH", body: JSON.stringify({ ids }) },
   );
 }
 
-/** Irreversible en Shopify: pedir confirmación antes de llamar. */
+
 export async function eliminarImagenProducto(
   id: string,
   idImagen: string,
 ): Promise<void> {
   await apiRequest<Escritura>(
-    `/shopify/productos/${encodeURIComponent(id)}/imagenes/${encodeURIComponent(idImagen)}`,
+    `/catalog/products/${encodeURIComponent(id)}/imagenes/${encodeURIComponent(idImagen)}`,
     { method: "DELETE" },
   );
 }
@@ -388,31 +347,16 @@ export async function listarMunicipios(
 
 // ------------------------------------------------------------------ Pedidos
 // Backend conectado (solo admin):
-//   - GET    /shopify/pedidos?cursor=...
-//   - GET    /shopify/pedidos/:id
-//   - POST   /shopify/pedidos
-export async function listarPedidos(
-  cursor?: string,
-): Promise<PaginaPedidos> {
-  const sufijo = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  const { pagina } = await apiRequest<{ pagina: PaginaPedidos }>(
-    `/shopify/pedidos${sufijo}`,
+export async function cambiarEstadoUsuario(
+  id: number,
+  estado: EstadoUsuario,
+): Promise<Usuario> {
+  const { usuario } = await apiRequest<{ usuario: Usuario }>(
+    `/users/${id}/estado`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ estado }),
+    },
   );
-  return pagina;
-}
-
-export async function obtenerPedido(id: string): Promise<PedidoDetalle> {
-  const { pedido } = await apiRequest<{ pedido: PedidoDetalle }>(
-    `/shopify/pedidos/${encodeURIComponent(id)}`,
-  );
-  return pedido;
-}
-
-export async function crearPedido(
-  input: CrearPedidoInput,
-): Promise<ResultadoCrearPedido> {
-  return apiRequest<ResultadoCrearPedido>("/shopify/pedidos", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  return usuario;
 }

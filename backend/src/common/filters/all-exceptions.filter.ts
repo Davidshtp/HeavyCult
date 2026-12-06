@@ -16,6 +16,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
+    const safePath = request.url.split('?')[0];
 
     const isHttpException = exception instanceof HttpException;
     const status: number = isHttpException
@@ -27,7 +28,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: status,
         message: 'Demasiadas solicitudes. Inténtalo más tarde.',
         timestamp: new Date().toISOString(),
-        path: request.url,
+        path: safePath,
       });
       return;
     }
@@ -47,7 +48,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else {
       this.logger.error(
-        `Excepción no controlada en ${request.method} ${request.url}`,
+        `Excepción no controlada en ${request.method} ${safePath}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
@@ -56,7 +57,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: safePath,
     });
   }
 }

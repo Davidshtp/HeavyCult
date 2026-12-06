@@ -257,7 +257,10 @@ export class EvolutionProveedor implements ProveedorWhatsapp {
       nombre,
       mensaje,
     );
-    return texto(respuesta.base64) ?? texto(esRegistro(respuesta.data) ? respuesta.data.base64 : null);
+    return (
+      texto(respuesta.base64) ??
+      texto(esRegistro(respuesta.data) ? respuesta.data.base64 : null)
+    );
   }
 
   async probar(credenciales: CredencialesWhatsapp): Promise<void> {

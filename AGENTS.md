@@ -24,3 +24,6 @@ Monorepo de la plataforma HeavyCult. Repositorio: `github.com/Davidshtp/HeavyCul
 Diseños modernos (layout asimétrico/fluido, micro-interacciones, Framer Motion / Tailwind). Nada de paneles tipo Bootstrap. Separa presentación de lógica de negocio. Diseña siempre estados de carga (skeletons), vacíos y de error.
 
 Al crear o modificar una vista, verifica visualmente con Playwright MCP y corrige (solo contra el server que el usuario tenga corriendo; nunca lo levantes tú).
+## Archivos temporales de validación
+
+Por indicación del usuario, elimina los archivos de pruebas o diagnóstico que crees una vez finalizada la comprobación. Retira también sus scripts y dependencias exclusivas. No dejes suites de tests permanentes salvo nueva instrucción del usuario.

@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { JWT_SECRET } from '../../config/constants';
-import { RolUsuario } from '../../user/entity/usuario.entity';
+import { EstadoUsuario, RolUsuario } from '../../user/entity/usuario.entity';
+import { UserService } from '../../user/user.service';
 
 export interface JwtPayload {
   sub: number;
@@ -19,7 +20,10 @@ export interface AuthUser {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly users: UserService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request) =>
@@ -32,11 +36,18 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: JwtPayload): AuthUser {
+  async validate(payload: JwtPayload): Promise<AuthUser> {
+    const user = await this.users.findById(payload.sub).catch(() => null);
+    if (
+      !user ||
+      user.estado !== EstadoUsuario.ACTIVO ||
+      (user.bloqueado_hasta && user.bloqueado_hasta.getTime() > Date.now())
+    )
+      throw new UnauthorizedException('La sesión ya no tiene acceso.');
     return {
-      id_usuario: payload.sub,
-      correo: payload.correo,
-      rol: payload.rol,
+      id_usuario: user.id_usuario,
+      correo: user.correo,
+      rol: user.rol,
     };
   }
 }

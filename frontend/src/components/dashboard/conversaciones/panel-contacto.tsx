@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { usePerfil } from "@/components/dashboard/perfil-context";
 
 import { useEffect, useState } from "react";
 import {
@@ -53,6 +55,16 @@ import {
 } from "@/lib/whatsapp-utils";
 
 const ESTADOS: EstadoConversacion[] = ["ABIERTA", "PENDIENTE", "CERRADA"];
+
+function OrderLink({ conversation }: { conversation: ConversacionWhatsapp }) {
+  const { usuario } = usePerfil();
+  if (usuario?.rol !== "ADMIN") return null;
+  const productId = conversation.contexto_comercial?.producto_interes?.id;
+  const href = conversation.id_pedido_dropi
+    ? `/dashboard/pedidos/${conversation.id_pedido_dropi}`
+    : `/dashboard/pedidos/nuevo?conversacion=${conversation.id_conversacion}${productId ? `&producto=${encodeURIComponent(productId)}` : ""}`;
+  return <Link href={href} className="mt-3 block rounded-lg bg-brand-500/15 px-3 py-2 text-center text-xs text-brand-300">{conversation.id_pedido_dropi ? "Ver pedido en Dropi" : "Preparar pedido con Dropi"}</Link>;
+}
 
 export function PanelContacto({
   contacto,
@@ -345,7 +357,8 @@ export function PanelContacto({
             })}
           </div>
 
-          {/* Pedido Shopify vinculado (si existe) */}
+          <OrderLink conversation={conversacion}/>
+          {/* Referencia histórica conservada. */}
           {conversacion.numero_pedido && (
             <div className="mt-3.5 flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2.5 text-xs text-emerald-200 shadow-sm">
               <div className="flex items-center gap-2 min-w-0">
@@ -354,7 +367,7 @@ export function PanelContacto({
                   <p className="font-semibold text-white truncate">
                     Pedido #{conversacion.numero_pedido}
                   </p>
-                  <p className="text-[0.68rem] text-emerald-200/70">Shopify Sincronizado</p>
+                  <p className="text-[0.68rem] text-emerald-200/70">{conversacion.id_pedido_dropi ? "Pedido Dropi" : "Referencia histórica"}</p>
                 </div>
               </div>
               <span className="rounded-md bg-emerald-400/20 px-2 py-0.5 font-mono text-[0.65rem] font-bold text-emerald-100">

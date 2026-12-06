@@ -6,8 +6,8 @@
  * visible a ese tamaño.
  */
 
-export const LADO_MAXIMO = 1600;
-export const CALIDAD = 0.82;
+export const LADO_MAXIMO = 1280;
+export const CALIDAD = 0.7;
 
 export interface ResultadoCompresion {
   dataUrl: string;
@@ -71,11 +71,10 @@ export async function comprimirImagen(
   if (!contexto) throw new Error("El navegador no pudo procesar la imagen.");
   contexto.drawImage(imagen, 0, 0, destinoAncho, destinoAlto);
 
-  // Shopify muestra el PNG con fondo transparente en algunos temas; WebP lo
   // conserva, así que solo se recurre a PNG cuando el original era PNG.
   const formatos: string[] = archivo.type === "image/png"
-    ? ["image/webp", "image/jpeg"]
-    : ["image/jpeg", "image/webp"];
+    ? ["image/webp", "image/jpeg", "image/png"]
+    : ["image/jpeg", "image/webp", "image/png"];
 
   let dataUrl = "";
   for (const tipo of formatos) {
